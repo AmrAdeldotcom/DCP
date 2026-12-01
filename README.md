@@ -82,3 +82,7 @@ The desktop clients now support DCP Cloud account registration/sign-in, encrypte
 ## Local AI manager
 
 DCP detects the current device's OS, architecture, memory and graphics adapter, checks Ollama / llama.cpp availability, recommends a model and offers explicit engine installation and model downloads. Model licences apply; check free disk space before downloading large models.
+
+## Software license and brand policy
+
+DCP source code is distributed under the [MIT License](LICENSE). The MIT License does not grant rights to use the DCP or DiGiPL names, logos, wordmarks, icons, or official brand assets. Use of those marks is governed separately by the [DCP Trademark and Brand Policy](TRADEMARKS.md). That policy does not claim that any mark is registered.
