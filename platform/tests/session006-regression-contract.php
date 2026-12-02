@@ -1,0 +1,66 @@
+<?php
+declare(strict_types=1);
+$root=dirname(__DIR__);
+$app=(string)file_get_contents($root.'/public/assets/app.js');
+$css=(string)file_get_contents($root.'/public/assets/design-system-fixes.css');
+$page=(string)file_get_contents($root.'/app/Controllers/PageController.php');
+$api=(string)file_get_contents($root.'/app/Controllers/ApiController.php');
+$mail=(string)file_get_contents($root.'/app/Services/MailService.php');
+$cloud=(string)file_get_contents($root.'/app/Services/CloudService.php');
+$wrapper=(string)file_get_contents($root.'/../launchers/wrappers/macos/main.m');
+$version=json_decode((string)file_get_contents($root.'/version.json'),true);
+ok(str_contains($css,'.content>.page{width:100%;min-width:0;')&&str_contains($css,'align-self:stretch'),'all desktop pages stretch across the flex content column');
+$loadProviders=substr($app,strpos($app,'async function loadProviders('),strpos($app,'function esc(')-strpos($app,'async function loadProviders('));
+ok(!str_contains($loadProviders,"state.localAI=await api('/api/local-ai/status')")&&str_contains($loadProviders,'!!local.installed||!!local.online'),'Local provider remains selectable when the bundled llama.cpp runtime is installed but stopped');
+ok(str_contains($app,'await loadProviders(true)')&&str_contains($app,'activateLocalLlama'),'DCP startup resolves Local AI and automatically activates the selected default model/provider');
+ok(str_contains($page,"@filemtime(dirname(__DIR__,2).'/public/assets/app.js')"),'JavaScript asset URL changes with the deployed file timestamp to invalidate stale WebView caches');
+ok(str_contains((string)file_get_contents($root.'/app/Services/SystemAgentRuntime.php'),'@deepseek-ai/dsh')&&str_contains((string)file_get_contents($root.'/app/Services/SystemAgentRuntime.php'),'DeepSeek Harness process and local Web UI are healthy')&&str_contains((string)file_get_contents($root.'/app/Services/SystemAgentRuntime.php'),'global_npm_root'),'Agent status uses the system-wide official DSH npm provider and checks process plus Web UI health');
+ok(str_contains((string)file_get_contents($root.'/app/Http/Controllers/ProviderController.php'),'$models=$this->chat->models($id)')&&!str_contains((string)file_get_contents($root.'/app/Http/Controllers/ProviderController.php'),"'id'=>'qwen3:0.6b'"), 'v1 provider model discovery uses the full live model list without a one-model hard-coded override');
+ok(str_contains($api,'$models=$this->chat->models($id)')&&str_contains($api,"'id'=>'qwen3:0.6b','name'=>'Qwen3 0.6B · GGUF Q4_K_M'"),'Gemma discovers real /v1/models IDs while the Qwen3 preset retains its friendly static label');
+ok(str_contains($app,"selected.model||local.model||'gemma3:1b'")&&str_contains($app,"localStorage.setItem('dcp-model-'+selected.id,model)")&&str_contains($app,'Gemma 3 1B IT · Q8_0'),'the last active llama.cpp model remains the chat default; Gemma 3 1B IT stays the first recommended catalogue model');
+ok(str_contains($cloud,'CURLOPT_CONNECTTIMEOUT=>8,CURLOPT_TIMEOUT=>15')&&str_contains($cloud,"\$retryable=strtoupper(\$method)==='GET'")&&!str_contains($cloud,'CURLOPT_TIMEOUT]=20'),'Cloud heartbeat/auth requests allow realistic network timeouts and unsafe POST retries remain disabled');
+$localAiSource=(string)file_get_contents(__DIR__.'/../app/Services/LocalAIService.php');ok(str_contains($localAiSource,'i=3; while [ "$i" -lt 256 ]')&&str_contains($localAiSource,'eval "exec ${i}>&-"')&&str_contains($localAiSource,'eval "exec ${i}<&-"'),'Local AI helper processes close inherited desktop-server listening sockets before exec');
+ok(str_contains($api,"'llama_cpp'=>['configured'=>!empty(\$llama)")&&!str_contains($api,"curl_init('http://127.0.0.1:11434/api/tags')"),'Startup status never waits on Ollama; it reports the configured llama.cpp primary model');
+ok(str_contains($app,'async function cloudAuth(action)')&&str_contains($app,"api('/api/cloud/'+action,payload,'POST')")&&str_contains($api,"\$path==='/api/cloud/login'")&&str_contains($api,"\$path==='/api/cloud/register'"),'Cloud login and registration buttons invoke implemented API actions');
+ok(str_contains($app,'password.length<12')&&str_contains($app,"cloudAuth('login')")&&str_contains($app,"cloudAuth('register')"),'Cloud registration validates minimum password length and both buttons are wired');
+ok(str_contains($cloud,"if(\$path==='/login')")&&str_contains($cloud,'email/password combination')&&str_contains($cloud,'email_already_registered'),'Cloud errors distinguish invalid login from an existing account');
+ok(str_contains($page,'id="chat-jobs-list"')&&str_contains($page,'id="task-inbox-overview"')&&str_contains($page,'id="task-list"'),'Tasks page unifies chat jobs, queued instructions and approval tasks');
+ok(str_contains($api,"\$path==='/api/chat/jobs/recent'")&&str_contains($app,"api('/api/chat/jobs/recent')"),'Tasks page receives recent chat jobs from a read-only API');
+ok(str_contains($app,'function openNewTaskModal()')&&str_contains($app,"$('#tasks-refresh').onclick=loadTasks")&&!str_contains($app,"$('#new-task').onclick=async()=>{const title=prompt"),'Create Task uses a working form instead of unsupported native prompts');
+ok(str_contains($app,"$('#attach-file').onclick=")&&str_contains($app,"$('#chat-attachment').onchange=")&&str_contains($app,"$('#task-inbox-add-legacy').onclick="),'Attach file and legacy Task Inbox buttons have working actions');
+ok(str_contains($app,'data-chat-job-interrupt')&&str_contains($app,'data-inbox-edit-task')&&str_contains($app,'data-inbox-remove-task'),'Task actions include opening chat, safe checkpointing, editing and removal');
+ok(str_contains($page,'id="runtime-flow-select"')&&str_contains($app,'function renderRuntimeFlow(data,status={})')&&str_contains($app,'data-flow-step'),'Diagnostics includes selectable directed application workflows');
+ok(str_contains($app,"state.mailAutoPollEnabled=d.mail?.auto_poll==='1'")&&str_contains($app,'updateMailAutoPoll()')&&!str_contains($app,'loadInbox();setInterval(loadInbox,300000)'),'IMAP auto-poll starts only while Mail is open and never blocks DCP startup');
+ok(str_contains($mail,'mailto:)/i')&&str_contains($mail,'https?:\\/\\/')&&str_contains($mail,'$node->setAttribute(\'target\',\'_blank\')'),'HTML email links are restricted to absolute web and mailto URLs');
+ok(str_contains($app,"frame.setAttribute('sandbox','allow-popups allow-popups-to-escape-sandbox')"),'HTML email iframe uses a restricted sandbox for sanitized external links');
+ok(str_contains($app,"state.replyContext={in_reply_to:String(m.message_id||'')")&&str_contains($app,"api('/api/v1/mail/send'")&&str_contains($mail,'In-Reply-To: ')&&str_contains($mail,'References: '),'Reply prepares a threaded draft and SMTP sends validated In-Reply-To/References headers');
+ok(str_contains($wrapper,'connect(fd,(struct sockaddr *)&address,sizeof(address))')&&str_contains($wrapper,'ECONNREFUSED')&&!str_contains($wrapper,'bind(fd,(struct sockaddr *)&address,sizeof(address))'),'macOS fixed-port detection ignores TIME_WAIT and rejects only an actual listening process');
+ok(str_contains($wrapper,'const NSInteger aliasPort=60777')&&str_contains($wrapper,'runtime-alias-pid.txt')&&str_contains($wrapper,'self.phpAliasTask')&&str_contains($wrapper,'DCP compatibility listener 60777'),'macOS wrapper owns the 60777 compatibility listener and records its process for cleanup');
+ok(strpos($wrapper,'if(self.ownsAliasPHP && self.phpAliasTask.running)')<strpos($wrapper,'removeItemAtPath:aliasPidFile')&&str_contains($wrapper,'removeItemAtPath:aliasPortFile'),'macOS wrapper stops both owned PHP listeners before deleting their recovery markers');
+ok(str_contains($mail,'$e,$m,5,STREAM_CLIENT_CONNECT')&&str_contains($mail,'stream_set_timeout($fp,8)'),'IMAP socket connect/read operations use bounded timeouts');
+ok(str_contains($wrapper,'about:srcdoc')&&str_contains($wrapper,'!action.targetFrame.isMainFrame')&&str_contains($wrapper,'isSafeExternalURL'),'macOS WebView keeps iframe srcdoc internal and opens only safe external schemes');
+$windowsWrapper=(string)file_get_contents(dirname(__DIR__).'/../launchers/wrappers/windows/Program.cs');
+$windowsConfig=(string)file_get_contents(dirname(__DIR__).'/config/app.php');
+ok(str_contains($windowsWrapper,'new TcpListener(IPAddress.Loopback, 0)')&&str_contains($windowsWrapper,'DCP_PORT')&&str_contains($windowsConfig,"getenv('DCP_PORT')"),'Windows desktop falls back to an OS-assigned loopback port when the fixed port probe is inconclusive, and PHP binds to that exact port');
+ok(!str_contains($app,'find /usr/local/lib/nodejs')&&!str_contains($app,'dshBrowserPluginCmd')&&!str_contains($app,'Install DSH browser-use plugins'),'DSH assistant no longer exposes invalid Node paths or optional browser plugin installs');
+ok(($version['build']??0)===133,'DCP package metadata preserves Build 133');
+$linuxBuildScript=(string)file_get_contents(dirname(__DIR__).'/scripts/build-linux.sh');
+$windowsBuildScript=(string)file_get_contents(dirname(__DIR__).'/scripts/build-windows.ps1');
+ok(str_contains($linuxBuildScript,'build = int(source.get("build", fallback_build))'),'Linux package generation preserves the canonical application build number');
+ok(str_contains($windowsBuildScript,'$Build = [int]$CanonicalVersionManifest.build'),'Windows package generation preserves the canonical integer build number');
+$windowsCleanOutputAt=strpos($windowsBuildScript,'Remove-Item -LiteralPath $Out -Recurse -Force');
+$windowsPublishAt=strpos($windowsBuildScript,'dotnet publish $Project');
+ok($windowsCleanOutputAt!==false&&$windowsPublishAt!==false&&$windowsCleanOutputAt<$windowsPublishAt,'Windows packaging removes stale build output before publishing a clean beta package');
+ok(str_contains($windowsBuildScript,"\$Exclude = @('tests','.git','data','storage','UserData')"),'Windows package excludes device-local UserData databases, encryption keys, logs and workspaces');
+
+ok(str_contains($css,'.runtime-flow-step b')&&str_contains($css,'.runtime-flow-index')&&str_contains($css,'.runtime-flow-graph{display:grid'),'Who calls what renders readable responsive workflow cards');
+ok(str_contains($mail,'public function delete(string $uid')&&str_contains($mail,'UID MOVE ')&&str_contains($page,'id="mail-message-delete"')&&str_contains($app,'data-mail-delete='),'Mail deletion is implemented through IMAP UID MOVE and exposed in list and reader UI');
+ok(str_contains($mail,'remote_images_available')&&str_contains($mail,'$allowRemoteImages')&&str_contains($app,'mail-message-load-images')&&str_contains($app,'remote_images=1'),'Remote email images require explicit user opt-in');
+ok(str_contains($mail,'inline_images')&&str_contains($mail,'base64_encode($body)'),'Inline CID image MIME parts are embedded as bounded data URIs');
+ok(str_contains($app,'e.target===overlay')&&str_contains($app,'Escape')&&str_contains($app,"e.target.classList?.contains('modal-backdrop')"),'DCP modals close on backdrop click and Escape');
+
+ok(str_contains((string)file_get_contents($root.'/../AI-AGENT-GUIDE.md'),'## 8. Permissions')&&str_contains((string)file_get_contents($root.'/../AI-AGENT-GUIDE.md'),'## 4. Architecture map'),'repository includes the AI-agent product/architecture/permission guide');
+
+ok(str_contains($app,"$('#mail-compose-open')?.addEventListener('click',()=>")&&str_contains($app,"loadMailAiProviders().catch(()=>{})"),'Native Compose and Reply open independently of optional AI provider/model discovery');
+
+ok(str_contains($app,"Email sent successfully; inbox refresh failed")&&str_contains($app,"Email action succeeded, but the inbox could not be refreshed"),'Mail send/delete success is never misreported as failed solely because a later inbox refresh fails');
