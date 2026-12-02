@@ -27,7 +27,7 @@ A new provider is added by adding a plugin manifest and driver. The generic prov
 | Provider | Official package | Minimum Node | Start command | Health/auth |
 |---|---|---:|---|---|
 | Desktop Commander Remote | @wonderwhy-er/desktop-commander | 22.12.0 | desktop-commander remote | Process + device identity; Cloud OAuth remains separate |
-| DeepSeek Harness | @deepseek-ai/dsh | 24.9.0 | dsh web --no-open | Process + local Web UI health; DSH owns model/provider authentication |
+| DeepSeek Harness | @deepseek-ai/dsh | 24.9.0 | dsh web | Process + local Web UI health; DSH owns model/provider authentication |
 
 The common system Node runtime is currently 24.22.3 and satisfies both upstream minimums. The installers still verify the runtime minimum independently per provider.
 
@@ -40,7 +40,7 @@ Desktop Commander upstream publishes OS launchers:
 
 Those official launchers install Node.js system-wide if needed and start the package with npx as the logged-in user. DCP uses the same upstream npm package and official remote subcommand, but installs the package globally under the DiGiPL system prefix so the provider can be discovered and upgraded consistently across users.
 
-DeepSeek Harness upstream documents npx @deepseek-ai/dsh web. The official Ollama integration also documents npm install -g @deepseek-ai/dsh@latest. DCP uses the global npm install and launches dsh web --no-open as the logged-in user.
+DeepSeek Harness upstream documents npx @deepseek-ai/dsh web and npm install -g @deepseek-ai/dsh@latest. DCP uses the official global npm package install under the DiGiPL system prefix and launches the documented dsh web command as the logged-in user. No DSH Python SDK or DSH-specific Python environment is installed by DCP.
 
 ## Verification semantics
 
@@ -48,7 +48,7 @@ DeepSeek Harness upstream documents npx @deepseek-ai/dsh web. The official Ollam
 - running: a process command line matches the provider's executable/package or a known upstream app runtime.
 - connected: provider-specific health is satisfied; DSH requires both a recognized DSH process and HTTP health on 127.0.0.1:3080.
 - authenticated: only true when the provider's own auth artifact/flow is independently observed. DC device identity does not imply DCP Cloud OAuth. DSH model/provider credentials remain private to DSH.
-- DCP never reports the Python SDK as installed or connected merely because the DSH Web UI responds.
+- DSH owns its runtime, dependencies, credentials and sessions. DCP's Python venv is an isolated DCP runtime prerequisite only; it is not installed for Desktop Commander or DSH.
 
 ## Ubuntu compatibility
 

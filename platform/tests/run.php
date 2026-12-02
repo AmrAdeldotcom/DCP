@@ -24,6 +24,7 @@ function ok(bool $v,string $m):void{if(!$v)throw new RuntimeException('FAIL: '.$
 require __DIR__.'/session006-regression-contract.php';
 require __DIR__.'/agent-installation-contract.php';
 require __DIR__.'/external-agent-gateway-contract.php';
+require __DIR__.'/mcp-host-read-only-contract.php';
 require __DIR__.'/mac-ui-regression-contract.php';
 ob_start();
 require __DIR__.'/security-contract.php';
@@ -143,6 +144,7 @@ require __DIR__ . '/device-agent-signed-api.php';
 require __DIR__ . '/device-capability-matrix-ui.php';
 require __DIR__ . '/device-priority-ui-contract.php';
 require __DIR__ . '/agent-installation-contract.php';
+require __DIR__ . '/external-agent-gateway-contract.php';
 require __DIR__ . '/terminal-session-daemon-contract.php';
 require __DIR__ . '/task-inbox.php';
 require __DIR__ . '/chat-jobs.php';

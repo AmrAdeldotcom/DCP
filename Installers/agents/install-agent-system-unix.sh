@@ -22,7 +22,8 @@ ROOT='/opt/DiGiPL'; NODE_INSTALLERS="$PLATFORM_ROOT/../Installers/prerequisites/
 NODE_ROOT="$ROOT/Node"; AGENT_ROOT="$ROOT/Agents"
 mkdir -p "$ROOT" "$(dirname "$LOG")" "$(dirname "$STATE")"; chmod 0755 "$ROOT"; umask 022
 exec > >(tee -a "$LOG") 2>&1
-set_state(){ local status="$1" stage="$2" tmp="$STATE.tmp.$$"; printf '{"agent":"%s","status":"%s","stage":"%s","updated_at":"%s"}\n' "$AGENT" "$status" "$stage" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$tmp"; chmod 0644 "$tmp"; if [ -n "$OWNER_UID" ] && [ -n "$OWNER_GID" ]; then chown "$OWNER_UID:$OWNER_GID" "$tmp" 2>/dev/null || true; fi; mv -f "$tmp" "$STATE"; }
+set_state(){ local status="$1" stage="$2" tmp="$STATE.tmp.$$"; printf '{"agent":"%s","status":"%s","stage":"%s","pid":%s,"updated_at":"%s"}\n' "$AGENT" "$status" "$stage" "$$" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$tmp"; chmod 0644 "$tmp"; if [ -n "$OWNER_UID" ] && [ -n "$OWNER_GID" ]; then chown "$OWNER_UID:$OWNER_GID" "$tmp" 2>/dev/null || true; fi; mv -f "$tmp" "$STATE"; }
+trap 'fail "Installer process interrupted"' INT TERM
 fail(){ set_state failed "$1"; echo "FAILED: $1" >&2; exit 1; }
 install_link(){ local target="$1" link="$2" current; mkdir -p "$(dirname "$link")"; if [ -e "$link" ] && [ ! -L "$link" ]; then fail "Refusing to replace existing non-symlink command $link"; fi; if [ -L "$link" ]; then current="$(readlink "$link")"; case "$current" in "$ROOT"/*) ;; *) fail "Refusing to replace unrelated symlink $link -> $current";; esac; fi; ln -sfn "$target" "$link"; }
 set_state running 'Checking system-wide Node.js prerequisite'
@@ -48,7 +49,7 @@ NODE_HOME="$(dirname "$NODE")"
 mkdir -p "$AGENT_ROOT"
 set_state running "Installing official npm package $PACKAGE system-wide"
 export PATH="$NODE_HOME:$AGENT_ROOT/bin:/usr/local/bin:/usr/bin:/bin"
-"$NPM" install --global --prefix "$AGENT_ROOT" --no-audit --no-fund "$PACKAGE"
+if [ "$AGENT" = desktop-commander ]; then "$NPM" install --global --prefix "$AGENT_ROOT" --allow-scripts=@wonderwhy-er/desktop-commander,puppeteer --no-audit --no-fund "$PACKAGE"; else "$NPM" install --global --prefix "$AGENT_ROOT" --no-audit --no-fund "$PACKAGE"; fi
 PKG_DIR="$AGENT_ROOT/lib/node_modules/$PACKAGE_NAME"; MANIFEST="$PKG_DIR/package.json"; BIN="$AGENT_ROOT/bin/$BIN_NAME"
 [ -f "$MANIFEST" ] || fail "npm completed but package manifest is missing: $MANIFEST"
 [ -x "$BIN" ] || fail "npm completed but global executable is missing: $BIN"
@@ -57,7 +58,6 @@ INSTALLED_NAME="$("$NODE" -p "require('$MANIFEST').name")"; INSTALLED_VERSION="$
 [ -n "$INSTALLED_VERSION" ] || fail 'Installed package version is empty.'
 chmod -R a+rX,go-w "$AGENT_ROOT"
 install_link "$BIN" "/usr/local/bin/$BIN_NAME"
-"$BIN" --help >/dev/null 2>&1 || true
 set_state complete "Installed $PACKAGE_NAME@$INSTALLED_VERSION globally at $PKG_DIR"
 echo "SUCCESS: agent=$AGENT package=$PACKAGE_NAME version=$INSTALLED_VERSION"
 echo "SYSTEM_NODE=$NODE ($NODE_VERSION)"

@@ -16,7 +16,7 @@ $Npm=Join-Path $NodeHome 'npm.cmd'
 $AgentsRoot=Join-Path $Root 'Agents'
 New-Item -ItemType Directory -Force -Path $Root,(Split-Path $Log),(Split-Path $State),$AgentsRoot | Out-Null
 Start-Transcript -Path $Log -Append | Out-Null
-function Set-State([string]$Status,[string]$Stage){@{agent=$Agent;status=$Status;stage=$Stage;updated_at=(Get-Date).ToUniversalTime().ToString('o')}|ConvertTo-Json -Compress|Set-Content -LiteralPath $State -Encoding UTF8}
+function Set-State([string]$Status,[string]$Stage){@{agent=$Agent;status=$Status;stage=$Stage;pid=$PID;updated_at=(Get-Date).ToUniversalTime().ToString('o')}|ConvertTo-Json -Compress|Set-Content -LiteralPath $State -Encoding UTF8}
 try {
  if(-not(Test-Path $Node) -or -not(Test-Path $Npm)){
   Set-State 'running' 'Installing official system-wide Node.js 24 prerequisite'
@@ -30,7 +30,7 @@ try {
  if([version]$NodeVersion -lt $Minimum){throw "$Agent requires Node.js >=$Minimum; found $NodeVersion"}
  $env:Path="$NodeHome;$AgentsRoot;$env:Path"
  Set-State 'running' "Installing official npm package $Package system-wide"
- & $Npm install --global --prefix $AgentsRoot --no-audit --no-fund $Package
+ if($Agent -eq 'desktop-commander'){& $Npm install --global --prefix $AgentsRoot --allow-scripts=@wonderwhy-er/desktop-commander,puppeteer --no-audit --no-fund $Package}else{& $Npm install --global --prefix $AgentsRoot --no-audit --no-fund $Package}
  if($LASTEXITCODE -ne 0){throw "npm install failed with exit code $LASTEXITCODE"}
  $PackageDir=Join-Path $AgentsRoot ("node_modules\"+$PackageName.Replace('/','\'))
  $Manifest=Join-Path $PackageDir 'package.json'
