@@ -8,11 +8,11 @@ final class LocalAIService {
  private string $root;
  private string $storage;
  private array $catalog=[
-  ['id'=>'qwen3:0.6b','name'=>'Qwen3 0.6B · GGUF Q4_K_M','ram'=>4,'min_ram_gb'=>2,'download'=>'~484 MB','tier'=>'Starter · First suggestion','note'=>'offline import recommended; keep the model in Downloads/DiGiPL/Models/llama.cpp'],
+  ['id'=>'gemma3:1b','name'=>'Gemma 3 1B IT · GGUF Q8_0','ram'=>6,'min_ram_gb'=>4,'download'=>'~1.07 GB · 8-bit Q8_0','tier'=>'Recommended · First choice','note'=>'Owner-selected first-choice local chat model. Stores the Q8_0 GGUF in the root Models directory.'],
+  ['id'=>'qwen3:0.6b','name'=>'Qwen3 0.6B · GGUF Q4_K_M','ram'=>4,'min_ram_gb'=>2,'download'=>'~484 MB','tier'=>'Alternative · Q4','note'=>'Small alternative model; keep it in the root Models directory'],
   ['id'=>'qwen3:1.7b','name'=>'Qwen3 1.7B','ram'=>8,'download'=>'~1.4 GB','tier'=>'Light','note'=>'Good balance for low-memory devices'],
   ['id'=>'qwen3:4b','name'=>'Qwen3 4B','ram'=>12,'download'=>'~2.5 GB','tier'=>'Balanced','note'=>'Recommended everyday assistant'],
   ['id'=>'qwen3:8b','name'=>'Qwen3 8B','ram'=>20,'download'=>'~5.2 GB','tier'=>'Powerful','note'=>'Better reasoning; needs more memory'],
-  ['id'=>'gemma3:1b','name'=>'Gemma 3 1B','ram'=>6,'download'=>'~0.8 GB','tier'=>'Starter','note'=>'Small general-purpose model'],
   ['id'=>'gemma3:4b','name'=>'Gemma 3 4B','ram'=>12,'download'=>'~3.4 GB','tier'=>'Balanced','note'=>'Vision-capable model; check device memory'],
   ['id'=>'llama3.2:3b','name'=>'Llama 3.2 3B','ram'=>10,'download'=>'~2.0 GB','tier'=>'Light','note'=>'Compact general-purpose chat']
  ];
@@ -23,32 +23,51 @@ final class LocalAIService {
  }
 
  private function run(string $cmd,int $timeout=6):string {
+  // PHP's built-in desktop server can expose its listening socket to child
+  // processes launched through proc_open(). Close every inherited non-stdio
+  // descriptor before exec so llama-server and helper tools cannot retain the
+  // DCP HTTP listener or prevent a clean application restart.
+  if(PHP_OS_FAMILY!=='Windows')$cmd='i=3; while [ "$i" -lt 256 ]; do eval "exec ${i}>&-" 2>/dev/null || true; eval "exec ${i}<&-" 2>/dev/null || true; i=$((i+1)); done; '.$cmd;
   $spec=[0=>['pipe','r'],1=>['pipe','w'],2=>['pipe','w']];
-  $proc=@proc_open($cmd,$spec,$pipes,$this->root);
+  $proc=PHP_OS_FAMILY==='Windows'?@proc_open($cmd,$spec,$pipes,$this->root):@proc_open(['/bin/bash','-c',$cmd],$spec,$pipes,$this->root,null,['bypass_shell'=>true]);
   if(!is_resource($proc))return '';
   fclose($pipes[0]);stream_set_blocking($pipes[1],false);stream_set_blocking($pipes[2],false);
-  $stdout='';$started=microtime(true);$exit=-1;
+  $stdout='';$stderr='';$started=microtime(true);$exit=-1;
   do {
-   $stdout.=stream_get_contents($pipes[1])?:'';stream_get_contents($pipes[2]);
+   $stdout.=stream_get_contents($pipes[1])?:'';$stderr.=stream_get_contents($pipes[2])?:'';
    $status=proc_get_status($proc);
    if(!$status['running']){$exit=(int)$status['exitcode'];break;}
    if(microtime(true)-$started>$timeout){proc_terminate($proc,9);$exit=124;break;}
    usleep(50000);
   } while(true);
-  $stdout.=stream_get_contents($pipes[1])?:'';fclose($pipes[1]);fclose($pipes[2]);
+  $stdout.=stream_get_contents($pipes[1])?:'';$stderr.=stream_get_contents($pipes[2])?:'';fclose($pipes[1]);fclose($pipes[2]);
   $closed=proc_close($proc);if($exit<0)$exit=$closed;
-  return $exit===0?trim($stdout):'';
+  if($exit!==0&&trim($stderr)!==''){ $log=$this->storage.'/logs/local-ai-install.log';if(!is_dir(dirname($log)))@mkdir(dirname($log),0700,true);@file_put_contents($log,'['.date(DATE_ATOM).'] helper command failed (exit '.$exit.'): '.trim($stderr).PHP_EOL,FILE_APPEND|LOCK_EX); } return $exit===0?trim($stdout):'';
  }
 
  private function enginePathFile():string{return $this->storage.'/runtime/engine-paths.json';}
  private function ollamaStateFile():string{return $this->storage.'/runtime/ollama-server.json';}
+ private function modelsRoot():string {
+  // Model weights live beside Platform at the DCP application root, never
+  // inside the web/MVC tree or a system-wide model directory.
+  $override=getenv('DCP_MODELS_DIR');
+  if(is_string($override)&&trim($override)!==''&&!preg_match('/[\\x00-\\x1F\\x7F]/',$override)) {
+   $absolute=PHP_OS_FAMILY==='Windows'?(preg_match('/^[A-Za-z]:[\\\\\/]/',$override)===1||str_starts_with($override,'\\\\\\\\')):str_starts_with($override,'/');
+   if($absolute)return rtrim($override,"/\\");
+  }
+  // Invalid or relative environment overrides are ignored. This also protects
+  // model storage from a corrupted native-wrapper environment string.
+  $repoRoot=dirname(__DIR__,3);
+  $os=match(PHP_OS_FAMILY){'Darwin'=>'macOS','Windows'=>'Windows',default=>'Linux'};
+  return $repoRoot.DIRECTORY_SEPARATOR.'Models'.DIRECTORY_SEPARATOR.$os;
+ }
  private function downloadsModelDirectory(string $engine):string {
-  $home=PHP_OS_FAMILY==='Windows'?(getenv('USERPROFILE')?:''):(getenv('HOME')?:'');
-  if($home==='')throw new RuntimeException('Cannot resolve the current user home directory for model downloads.');
-  $downloads=rtrim($home,'\\/').DIRECTORY_SEPARATOR.'Downloads'.DIRECTORY_SEPARATOR.'DiGiPL'.DIRECTORY_SEPARATOR.'Models'.DIRECTORY_SEPARATOR.$engine;
-  if(!is_dir($downloads)&&!mkdir($downloads,0700,true)&&!is_dir($downloads))throw new RuntimeException('Cannot create the model download folder in the device Downloads directory: '.$downloads);
-  if(is_link($downloads)||!is_dir($downloads))throw new RuntimeException('The model download destination is not a safe directory.');
-  return $downloads;
+  $folder=$engine==='llama.cpp'?'gguf':preg_replace('/[^A-Za-z0-9._-]/','',$engine);
+  if($folder==='')throw new RuntimeException('Invalid model engine directory.');
+  $path=$this->modelsRoot().DIRECTORY_SEPARATOR.$folder;
+  if(!is_dir($path)&&!mkdir($path,0700,true)&&!is_dir($path))throw new RuntimeException('Cannot create the DCP model directory: '.$path);
+  if(is_link($path)||!is_dir($path))throw new RuntimeException('The DCP model destination is not a safe directory.');
+  return $path;
  }
  private function savedEnginePath(string $engine):string{
   $file=$this->enginePathFile();if(!is_file($file)||is_link($file))return '';
@@ -64,30 +83,43 @@ final class LocalAIService {
   $data[$engine]=$path;$tmp=$file.'.tmp-'.bin2hex(random_bytes(4));
   if(file_put_contents($tmp,json_encode($data,JSON_PRETTY_PRINT|JSON_UNESCAPED_SLASHES),LOCK_EX)!==false){@chmod($tmp,0600);@rename($tmp,$file);@chmod($file,0600);}
  }
+ private function bundledLlamaBinary():string {
+  $repoRoot=dirname(__DIR__,3);$platformRoot=$repoRoot;$arch=strtolower(php_uname('m'));
+  if(PHP_OS_FAMILY==='Darwin')$runtimeArch=in_array($arch,['arm64','aarch64'],true)?'macos-arm64':'macos-x64';
+  elseif(PHP_OS_FAMILY==='Windows')$runtimeArch='windows-x64';
+  else $runtimeArch=in_array($arch,['aarch64','arm64'],true)?'linux-arm64':'linux-x64';
+  $binDir=$platformRoot.'/dcp-env/runtime/llama/'.$runtimeArch.'/bin';
+  $names=PHP_OS_FAMILY==='Windows'?['llama-server.exe','llama.exe']:['llama-server','llama'];
+  foreach($names as $binaryName){$candidate=$binDir.'/'.$binaryName;if(is_file($candidate)&&(PHP_OS_FAMILY==='Windows'||is_executable($candidate)))return $candidate;}
+  return '';
+ }
  private function binary(string $name):string {
   $engine=($name==='ollama'||$name==='ollama.exe')?'ollama':'llama.cpp';
+  if($engine==='llama.cpp'){$bundled=$this->bundledLlamaBinary();if($bundled!=='')return $bundled;}
   $saved=$this->savedEnginePath($engine);
-  if($saved!==''&&is_file($saved)&&(PHP_OS_FAMILY==='Windows'||is_executable($saved)))return $saved;
+  if($saved!==''&&strcasecmp(basename($saved),basename($name))===0&&is_file($saved)&&(PHP_OS_FAMILY==='Windows'||is_executable($saved)))return $saved;
   if(PHP_OS_FAMILY==='Windows') {
+   $home=getenv('USERPROFILE')?:'';
    $safe=preg_replace('/[^A-Za-z0-9._-]/','',$name)?:'';
    $found=$safe!==''?$this->run('where.exe '.$safe,3):'';
    if($found!==''){$path=strtok($found,"\n")?:'';if($path!==''){$this->rememberEnginePath($engine,$path);return $path;}}
    $local=getenv('LOCALAPPDATA')?:'';$programFiles=getenv('ProgramFiles')?:'C:\\Program Files';
-   $candidates=$engine==='ollama'?[$local.'\\Programs\\Ollama\\ollama.exe',$local.'\\Ollama\\ollama.exe',$programFiles.'\\Ollama\\ollama.exe']:[$local.'\\Programs\\llama.cpp\\llama-server.exe',$local.'\\Programs\\llama.cpp\\bin\\llama-server.exe'];
+   $candidates=$engine==='ollama'?[$local.'\\Programs\\Ollama\\ollama.exe',$local.'\\Ollama\\ollama.exe',$programFiles.'\\Ollama\\ollama.exe']:[$local.'\\Programs\\Llama\\llama.exe',$local.'\\Programs\\llama\\llama.exe',$programFiles.'\\Llama\\llama.exe',$home.'\\.llama-app\\llama.exe',$home.'\\.local\\bin\\llama.exe',$local.'\\Programs\\llama.cpp\\llama-server.exe',$local.'\\Programs\\llama.cpp\\bin\\llama-server.exe'];
    foreach($candidates as $candidate)if($candidate!==''&&is_file($candidate)){$this->rememberEnginePath($engine,$candidate);return $candidate;}
    return '';
   }
   $system=$this->run('command -v '.escapeshellarg($name),3);
   if($system!==''){$system=strtok($system,"\n")?:'';if($system!==''&&is_executable($system)){$this->rememberEnginePath($engine,$system);return $system;}}
   $home=getenv('HOME')?:'';
-  $candidates=$engine==='ollama'?['/usr/local/bin/ollama','/opt/homebrew/bin/ollama','/usr/bin/ollama',$home.'/.local/bin/ollama','/Applications/Ollama.app/Contents/Resources/ollama',$home.'/Applications/Ollama.app/Contents/Resources/ollama']:['/opt/homebrew/bin/llama-server','/usr/local/bin/llama-server','/usr/bin/llama-server',$home.'/.local/bin/llama-server'];
+  $candidates=$engine==='ollama'?['/usr/local/bin/ollama','/opt/homebrew/bin/ollama','/usr/bin/ollama',$home.'/.local/bin/ollama','/Applications/Ollama.app/Contents/Resources/ollama',$home.'/Applications/Ollama.app/Contents/Resources/ollama']:[$home.'/.local/bin/llama',$home.'/.llama-app/llama','/usr/local/bin/llama','/opt/homebrew/bin/llama','/usr/bin/llama','/usr/local/bin/llama-server','/opt/homebrew/bin/llama-server','/usr/bin/llama-server',$home.'/.local/bin/llama-server'];
   foreach($candidates as $candidate)if($candidate!==''&&is_executable($candidate)){$this->rememberEnginePath($engine,$candidate);return $candidate;}
   return '';
  }
 
+ private function isIntelMac():bool{return PHP_OS_FAMILY==='Darwin'&&in_array(strtolower(php_uname('m')),['x86_64','amd64'],true);}
  private function llamaBinary():string {
-  if(PHP_OS_FAMILY==='Windows')return $this->binary('llama-server.exe')?:$this->binary('llama-server');
-  return $this->binary('llama-server');
+  // DCP is self-contained: never silently fall back to a system-wide engine.
+  return $this->bundledLlamaBinary();
  }
 
  private function ollama():array {
@@ -109,7 +141,7 @@ final class LocalAIService {
   $cacheFile=$this->storage.'/cache/hardware.json';
   if(!$forceRefresh&&is_file($cacheFile)&&filemtime($cacheFile)>=time()-21600) {
    $cached=json_decode((string)file_get_contents($cacheFile),true);
-   if(is_array($cached)&&($cached['version']??0)===2&&is_array($cached['data']??null))return $cached['data'];
+   if(is_array($cached)&&($cached['version']??0)===3&&is_array($cached['data']??null))return $cached['data'];
   }
   $os=PHP_OS_FAMILY;$arch=php_uname('m');$ram=0;$gpu='Not detected';$cpu=php_uname('v');
   if($os==='Darwin') {
@@ -159,6 +191,9 @@ final class LocalAIService {
   $raw=curl_exec($ch);$code=(int)curl_getinfo($ch,CURLINFO_RESPONSE_CODE);curl_close($ch);
   if($raw===false||$code!==200)return false;$data=json_decode($raw,true);
   return is_array($data)&&is_array($data['data']??null);
+ }
+ private function llamaModelId(int $port):string {
+  $ch=curl_init('http://127.0.0.1:'.$port.'/v1/models');curl_setopt_array($ch,[CURLOPT_RETURNTRANSFER=>true,CURLOPT_CONNECTTIMEOUT=>1,CURLOPT_TIMEOUT=>2]);$raw=curl_exec($ch);$code=(int)curl_getinfo($ch,CURLINFO_RESPONSE_CODE);curl_close($ch);if($raw===false||$code!==200)return '';$data=json_decode($raw,true);return is_array($data)?trim((string)($data['data'][0]['id']??'')):'';
  }
  private function externalLlamaPorts():array {
   // Include DCP's established local llama.cpp port as well as common OpenAI-compatible defaults.
@@ -259,50 +294,36 @@ PS;
  }
 
  public function status(bool $refreshHardware=false):array {
-  $oll=$this->ollama();$llama=$this->llamaBinary();$state=$this->llamaState();
-  if(!$state)$state=$this->discoverExternalLlama();
+  $llama=$this->llamaBinary();$state=$this->llamaState();
   $port=(int)($state['port']??0);$online=$port>0&&(($state['ready']??false)||$this->llamaApiReady($port));
-  $url=$online?'http://127.0.0.1:'.$port.'/v1':'';
-  return ['hardware'=>$this->hardware($refreshHardware),'engines'=>[
-   'ollama'=>['installed'=>$this->binary('ollama')!=='','path'=>$this->binary('ollama'),'online'=>$oll['online'],'models'=>$oll['models'],'url'=>'http://127.0.0.1:11434'],
-   'llama_cpp'=>['installed'=>$llama!=='','binary'=>$llama,'online'=>$online,'url'=>$url,'port'=>$port?:null,'pid'=>$state['pid']??null,'model'=>$state['model']??'','managed'=>(bool)($state['managed']??false)]
-  ],'catalog'=>$this->catalog,'install_log'=>$this->tailLog()];
+  $url=$online?'http://127.0.0.1:'.$port.'/v1':'';$model=(string)($state['model']??'');if($online&&$model==='')$model=$this->llamaModelId($port);
+  $llamaModelDir=$this->downloadsModelDirectory('llama.cpp');$qwenFile=$llamaModelDir.DIRECTORY_SEPARATOR.'Qwen3-0.6B-Q4_K_M.gguf';$gemmaInfo=$this->gemmaModelFileInfo();$gemmaFile=(string)($gemmaInfo['path']??'');
+  $disabledEngine=['installed'=>false,'online'=>false,'models'=>[],'disabled'=>true,'message'=>'DCP uses its bundled llama.cpp engine. Existing OS-level Ollama installs are left untouched.'];
+  return ['hardware'=>$this->hardware($refreshHardware),'engines'=>['ollama'=>$disabledEngine,'llama_cpp'=>['installed'=>$llama!=='','binary'=>$llama,'binary_mode'=>$llama!==''&&(preg_match('/llama(?:\.exe)?$/i',$llama)===1)?'unified-cli':'legacy-server','web_url'=>'','online'=>$online,'url'=>$url,'port'=>$port?:null,'pid'=>$state['pid']??null,'model'=>$model,'managed'=>(bool)($state['managed']??false)]],'default_engine'=>'llama.cpp','model_files'=>['qwen3:0.6b'=>['downloaded'=>is_file($qwenFile)&&!is_link($qwenFile),'path'=>is_file($qwenFile)?$qwenFile:''],'gemma3:1b'=>['downloaded'=>$gemmaFile!=='','path'=>$gemmaFile,'quantization'=>$gemmaInfo['quantization']??'','size'=>$gemmaInfo['size']??0,'external'=>false]],'catalog'=>$this->catalog,'install_log'=>$this->tailLog()];
  }
 
+ public function importRawModelDirectory(string $sourcePath,string $displayName=''):array {
+  @set_time_limit(0);
+  if($sourcePath===''||is_link($sourcePath))throw new InvalidArgumentException('Choose a real model directory, not a symbolic link.');
+  $source=realpath($sourcePath);if($source===false||!is_dir($source)||is_link($source))throw new InvalidArgumentException('Raw model directory was not found.');
+  $sourcePrefix=rtrim($source,DIRECTORY_SEPARATOR).DIRECTORY_SEPARATOR;
+  $tensorFiles=[];$files=[];$total=0;$count=0;
+  $iterator=new RecursiveIteratorIterator(new RecursiveDirectoryIterator($source,FilesystemIterator::SKIP_DOTS),RecursiveIteratorIterator::LEAVES_ONLY);
+  foreach($iterator as $item){if($item->isLink())throw new RuntimeException('Raw model folders cannot contain symbolic links: '.$item->getPathname());if(!$item->isFile())continue;$path=$item->getPathname();$real=realpath($path);if($real===false||!str_starts_with($real,$sourcePrefix))throw new RuntimeException('Raw model folder contains an unsafe path.');$relative=substr($real,strlen($sourcePrefix));if($relative===''||str_contains($relative,'..'))throw new RuntimeException('Raw model folder contains an invalid relative path.');$size=$item->getSize();if($size<0)throw new RuntimeException('Could not read a raw model file size.');$total+=$size;$count++;if($count>100000||$total>107374182400)throw new RuntimeException('Raw model import is limited to 100,000 files and 100 GB.');$files[]=['source'=>$real,'relative'=>$relative,'size'=>$size];$ext=strtolower(pathinfo($relative,PATHINFO_EXTENSION));if(in_array($ext,['safetensors','bin','pt','pth'],true))$tensorFiles[]=$relative;}
+  if(!$tensorFiles)throw new InvalidArgumentException('The selected folder does not contain supported raw tensor files (.safetensors, .bin, .pt or .pth).');
+  $slug=$this->customModelSlug($displayName!==''?$displayName:basename($source));$fingerprint=hash('sha256',json_encode(array_map(static fn($f)=>[$f['relative'],$f['size']],$files),JSON_UNESCAPED_SLASHES));$id=$slug.'-'.substr($fingerprint,0,12);$rawRoot=$this->modelsRoot().DIRECTORY_SEPARATOR.'raw';
+  if(!is_dir($rawRoot)&&!mkdir($rawRoot,0700,true)&&!is_dir($rawRoot))throw new RuntimeException('Could not create DCP raw model storage.');if(is_link($rawRoot))throw new RuntimeException('DCP raw model storage cannot be a symlink.');
+  $target=$rawRoot.DIRECTORY_SEPARATOR.$id;if(file_exists($target)||is_link($target))throw new RuntimeException('A raw model with this identity already exists in DCP storage.');if(!mkdir($target,0700,true))throw new RuntimeException('Could not create the DCP raw model destination.');
+  $copied=[];try{foreach($files as $file){$destination=$target.DIRECTORY_SEPARATOR.str_replace(['/',chr(92)],DIRECTORY_SEPARATOR,$file['relative']);$parent=dirname($destination);if(!is_dir($parent)&&!mkdir($parent,0700,true)&&!is_dir($parent))throw new RuntimeException('Could not create a raw model subdirectory.');if(is_link($parent)||is_link($destination))throw new RuntimeException('Raw model destination contains a symbolic link.');if(!copy($file['source'],$destination))throw new RuntimeException('Could not copy raw model file: '.$file['relative']);if(filesize($destination)!==$file['size'])throw new RuntimeException('Raw model copy size verification failed: '.$file['relative']);$sourceHash=hash_file('sha256',$file['source']);$targetHash=hash_file('sha256',$destination);if(!is_string($sourceHash)||!is_string($targetHash)||!hash_equals($sourceHash,$targetHash))throw new RuntimeException('Raw model SHA-256 verification failed: '.$file['relative']);@chmod($destination,0600);$copied[]=$file['relative'];}}
+  catch(Throwable $e){foreach(array_reverse($copied) as $relative){$candidate=$target.DIRECTORY_SEPARATOR.str_replace(['/',chr(92)],DIRECTORY_SEPARATOR,$relative);if(is_file($candidate)&&!is_link($candidate))@unlink($candidate);}$this->removeRawDirectory($target);throw $e;}
+  $manifest=['id'=>$id,'name'=>$displayName!==''?$displayName:basename($source),'path'=>$target,'files'=>count($files),'tensor_files'=>$tensorFiles,'size'=>$total,'fingerprint'=>$fingerprint,'created_at'=>date(DATE_ATOM),'status'=>'copied'];$manifestPath=$rawRoot.DIRECTORY_SEPARATOR.'index.json';$all=[];if(is_file($manifestPath)&&!is_link($manifestPath)){$decoded=json_decode((string)file_get_contents($manifestPath),true);if(is_array($decoded)&&array_is_list($decoded))$all=$decoded;}$all[]=$manifest;$tmp=$manifestPath.'.tmp-'.bin2hex(random_bytes(4));if(file_put_contents($tmp,json_encode($all,JSON_PRETTY_PRINT|JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR),LOCK_EX)===false)throw new RuntimeException('Could not write the DCP raw model manifest.');@chmod($tmp,0600);if(!rename($tmp,$manifestPath)){@unlink($tmp);throw new RuntimeException('Could not finalize the DCP raw model manifest.');}@chmod($manifestPath,0600);
+  return ['id'=>$id,'name'=>$manifest['name'],'path'=>$target,'files'=>count($files),'tensor_files'=>$tensorFiles,'size'=>$total,'fingerprint'=>$fingerprint,'message'=>'Raw model copied into DCP Models/raw and every file passed size and SHA-256 verification. Original files were left untouched.'];
+ }
+ private function removeRawDirectory(string $path):void {if(!is_dir($path)||is_link($path))return;$it=new RecursiveIteratorIterator(new RecursiveDirectoryIterator($path,FilesystemIterator::SKIP_DOTS),RecursiveIteratorIterator::CHILD_FIRST);foreach($it as $item){if($item->isLink()||$item->isFile())@unlink($item->getPathname());elseif($item->isDir())@rmdir($item->getPathname());}@rmdir($path);}
+
  public function start(string $engine):array {
-  if($engine!=='ollama')throw new InvalidArgumentException('Unsupported engine start action.');
-  if($this->ollama()['online'])return ['ok'=>true,'already_running'=>true,'message'=>'Ollama is already running; DCP is reusing the existing service.'];
-  $bin=$this->binary('ollama');if($bin==='')throw new RuntimeException('Ollama is not installed.');
-  if($this->port(11434))throw new RuntimeException('Port 11434 is occupied by another service. DCP will not replace or reconfigure it.');
-  $log=$this->storage.'/logs/ollama-server.log';if(!is_dir(dirname($log)))mkdir(dirname($log),0700,true);file_put_contents($log,'',LOCK_EX);
-  if(PHP_OS_FAMILY==='Windows') {
-   $script=$this->storage.'/start-ollama.ps1';$exe=str_replace("'","''",$bin);$logPath=str_replace("'","''",$log);$errPath=str_replace("'","''",$log.'.stderr.log');
-   $models=$this->downloadsModelDirectory('Ollama');
-   $body=<<<'PS'
-$ErrorActionPreference = 'Stop'
-$env:OLLAMA_HOST = '127.0.0.1:11434'
-__MODEL_ENV__
-$p = Start-Process -FilePath '__EXE__' -ArgumentList 'serve' -PassThru -WindowStyle Hidden -RedirectStandardOutput '__LOG__' -RedirectStandardError '__ERR__'
-Write-Output $p.Id
-PS;
-   $modelEnv='$env:OLLAMA_MODELS = ' . "'" . str_replace("'","''",$models) . "'\n";
-   $body=str_replace(['__MODEL_ENV__','__EXE__','__LOG__','__ERR__'],[$modelEnv,$exe,$logPath,$errPath],$body);
-   file_put_contents($script,$body);
-   $pid=(int)$this->runWindowsPowerShell(['-File',$script],8);
-   if($pid<1)throw new RuntimeException('Windows could not start Ollama.');
-  } elseif(PHP_OS_FAMILY==='Darwin') {
-   $models=$this->downloadsModelDirectory('Ollama');
-   $pid=(int)$this->run('nohup env OLLAMA_HOST=127.0.0.1:11434 OLLAMA_MODELS='.escapeshellarg($models).' '.escapeshellarg($bin).' serve > '.escapeshellarg($log).' 2>&1 < /dev/null & echo $!',5);
-  } else {
-   $models=$this->downloadsModelDirectory('Ollama');
-   $pid=(int)$this->run('nohup env OLLAMA_HOST=127.0.0.1:11434 OLLAMA_MODELS='.escapeshellarg($models).' '.escapeshellarg($bin).' serve > '.escapeshellarg($log).' 2>&1 < /dev/null & echo $!',5);
-   if($pid<1)throw new RuntimeException('Could not start the DCP-managed Ollama service. Check Engine activity logs.');
-  }
-  if($pid<1)throw new RuntimeException('Could not start the DCP-managed Ollama service. Check Engine activity logs.');
-  $state=['pid'=>$pid,'binary'=>$bin,'models_directory'=>$this->downloadsModelDirectory('Ollama'),'managed'=>true,'started_at'=>date(DATE_ATOM)];
-  $stateDir=dirname($this->ollamaStateFile());if(!is_dir($stateDir)&&!mkdir($stateDir,0700,true)&&!is_dir($stateDir))throw new RuntimeException('Could not create the Ollama runtime state directory.');
-  if(file_put_contents($this->ollamaStateFile(),json_encode($state,JSON_UNESCAPED_SLASHES),LOCK_EX)===false)throw new RuntimeException('Could not persist the DCP-managed Ollama process identity.');
-  return ['ok'=>true,'started'=>true,'pid'=>$pid,'models_directory'=>$state['models_directory'],'message'=>'Ollama started with its model store in the device Downloads folder.'];
+  if($engine!=='llama.cpp')throw new InvalidArgumentException('DCP uses llama.cpp as its only bundled local inference engine.');
+  return $this->startLlama('gemma3:1b');
  }
 
  public function stop(string $engine):array {
@@ -355,7 +376,12 @@ PS;
  }
 
  public function install(string $engine):array {
+  if($engine!=='llama.cpp')throw new InvalidArgumentException('DCP bundles llama.cpp as its only local inference engine.');
+  $bundled=$this->llamaBinary();
+  if($bundled!==''&&is_file($bundled))return ['ok'=>true,'installed'=>true,'bundled'=>true,'binary'=>$bundled,'message'=>'The native llama.cpp runtime is bundled inside this DCP installation.'];
+  throw new RuntimeException('The bundled llama.cpp runtime is missing for this platform. Reinstall the matching DCP package; DCP will not install an external engine outside its own folder.');
   if(!in_array($engine,['ollama','llama.cpp'],true))throw new InvalidArgumentException('Unsupported local AI engine.');
+  throw new RuntimeException('Automatic installation is disabled. Open the Installation Assistant, copy the official installer command, and run it in the system terminal.');
   $logs=$this->storage.'/logs';if(!is_dir($logs)&&!mkdir($logs,0700,true)&&!is_dir($logs))throw new RuntimeException('Cannot create local AI log directory.');
   $log=$logs.'/local-ai-install.log';$os=PHP_OS_FAMILY;
   if($engine==='llama.cpp'&&$this->llamaBinary()!=='')return ['ok'=>true,'installed'=>true,'message'=>'llama.cpp is already installed: '.$this->llamaBinary()];
@@ -394,15 +420,34 @@ PS;
  }
 
  private function llamaModelProfiles():array {
-  return ['qwen3:0.6b'=>'mradermacher/Qwen3-0.6B-GGUF:Q4_K_M','qwen3:1.7b'=>'tensorblock/Qwen_Qwen3-1.7B-GGUF:Q4_K_M','qwen3:4b'=>'Qwen/Qwen3-4B-GGUF:Q4_K_M','llama3.2:3b'=>'bartowski/Llama-3.2-3B-Instruct-GGUF:Q4_K_M'];
+  return ['qwen3:0.6b'=>'tensorblock/Qwen_Qwen3-0.6B-GGUF:Q4_K_M','gemma3:1b'=>'lmstudio-community/gemma-3-1b-it-GGUF:Q4_K_M','qwen3:1.7b'=>'tensorblock/Qwen_Qwen3-1.7B-GGUF:Q4_K_M','qwen3:4b'=>'Qwen/Qwen3-4B-GGUF:Q4_K_M','llama3.2:3b'=>'bartowski/Llama-3.2-3B-Instruct-GGUF:Q4_K_M'];
  }
  private function llamaModelFileName(string $model):string {
-  return ['qwen3:0.6b'=>'Qwen3-0.6B.Q4_K_M.gguf'][$model]??'';
+  return ['qwen3:0.6b'=>'Qwen3-0.6B-Q4_K_M.gguf','gemma3:1b'=>'gemma-3-1b-it-Q4_K_M.gguf'][$model]??'';
+ }
+ private function internalGemmaModelFile():string {
+  $modelsRoot=$this->modelsRoot();
+  $directories=[$modelsRoot.DIRECTORY_SEPARATOR.'gguf'.DIRECTORY_SEPARATOR.'custom',$modelsRoot.DIRECTORY_SEPARATOR.'gguf'];
+  $candidates=[];$validRoots=[];
+  foreach($directories as $directory){if(!is_dir($directory)||is_link($directory))continue;$validRoots[]=rtrim(realpath($directory)?:$directory,DIRECTORY_SEPARATOR).DIRECTORY_SEPARATOR;foreach(glob($directory.DIRECTORY_SEPARATOR.'*')?:[] as $candidate){if(!is_file($candidate)||is_link($candidate)||strtolower(pathinfo($candidate,PATHINFO_EXTENSION))!=='gguf')continue;$name=strtolower(basename($candidate));$looksGemma=str_contains($name,'gemma')&&preg_match('/(?:^|[-_.])1b(?:[-_.]|$)/',$name);$looksQ8=str_contains($name,'q8_0')||str_contains($name,'q8-0');if($looksGemma&&$looksQ8)$candidates[]=$candidate;}}
+  $preferred=$directories[1].DIRECTORY_SEPARATOR.'gemma-3-1b-it-Q8_0.gguf';if(is_file($preferred)&&!is_link($preferred))$candidates[]=$preferred;
+  foreach(array_unique($candidates) as $candidate){$real=realpath($candidate);$inside=false;foreach($validRoots as $prefix){if($real!==false&&str_starts_with($real,$prefix)){$inside=true;break;}}if(!$inside||$real===false||!is_file($real))continue;$size=filesize($real);if($size===false||$size<1024*1024)continue;$handle=@fopen($real,'rb');if($handle===false)continue;$header=fread($handle,24);fclose($handle);if(!is_string($header)||strlen($header)!==24||substr($header,0,4)!=='GGUF')continue;$fields=unpack('Vversion/Ptensor_count/Pmetadata_count',substr($header,4));if(!is_array($fields)||!in_array((int)$fields['version'],[2,3],true)||(int)$fields['tensor_count']<1||(int)$fields['tensor_count']>10000000||(int)$fields['metadata_count']>100000)continue;return $real;}
+  return '';
+ }
+
+ private function gemmaModelFileInfo():array {
+  $internal=$this->internalGemmaModelFile();
+  if($internal!=='')return ['path'=>$internal,'quantization'=>'Q8_0','size'=>(int)filesize($internal),'external'=>false];
+  $manual=$this->downloadsModelDirectory('llama.cpp').DIRECTORY_SEPARATOR.'gemma-3-1b-it-Q4_K_M.gguf';
+  if(!is_link($manual)&&is_file($manual)&&filesize($manual)>1024*1024)return ['path'=>realpath($manual)?:$manual,'quantization'=>'Q4_K_M','size'=>(int)filesize($manual),'external'=>false];
+  return ['path'=>'','quantization'=>'','size'=>0,'external'=>false];
  }
  private function llamaModelArguments(string $model):array {
   $profiles=$this->llamaModelProfiles();$profile=$profiles[$model]??'';
   if($profile==='')throw new InvalidArgumentException('This model is not enabled for llama.cpp yet.');
   $filename=$this->llamaModelFileName($model);
+  if($model==='gemma3:1b'){$info=$this->gemmaModelFileInfo();if(($info['path']??'')!=='')return ['-m',(string)$info['path']];}
+  if($filename!==''){$manual=$this->downloadsModelDirectory('llama.cpp').DIRECTORY_SEPARATOR.$filename;if(is_file($manual)&&!is_link($manual)&&filesize($manual)>1024*1024)return ['-m',$manual];throw new RuntimeException($model.' GGUF is not downloaded. Use Download GGUF in Local AI and save it into the root Models folder first.');}
   if($filename!=='') {
    [$repo]=explode(':',$profile,2);
    $repoPath=$this->llamaCacheDirectory().'/models--'.str_replace('/','--',$repo);
@@ -415,15 +460,16 @@ PS;
   }
   return ['-hf',$profile];
  }
- private function llamaPredictTokens(string $model):int {return $model==='qwen3:0.6b'?512:1024;}
+ private function llamaPredictTokens(string $model):int {return in_array($model,['qwen3:0.6b','gemma3:1b','qwen3:1.7b'],true)?256:512;}
  private function llamaContextSize(string $model):int {
-  return 8192;
+  return in_array($model,['qwen3:0.6b','gemma3:1b','qwen3:1.7b'],true)?4096:8192;
  }
  private function llamaCacheDirectory():string {
-  // Respect an explicit operator override; otherwise keep downloaded GGUF/Hugging Face
-  // model files in Downloads, never in DCP's private runtime tree or a hidden global cache.
-  $configured=trim((string)(getenv('LLAMA_CACHE')?:''));
-  return $configured!==''?$configured:$this->downloadsModelDirectory('llama.cpp');
+  // Hugging Face snapshots are private, device-local DCP assets too.
+  $path=$this->modelsRoot().DIRECTORY_SEPARATOR.'cache'.DIRECTORY_SEPARATOR.'huggingface';
+  if(!is_dir($path)&&!mkdir($path,0700,true)&&!is_dir($path))throw new RuntimeException('Could not create DCP Hugging Face model cache.');
+  if(is_link($path)||!is_dir($path))throw new RuntimeException('DCP model cache is not a safe directory.');
+  return $path;
  }
  private function isSameManagedLlamaModel(array $state,string $model):bool {
   return ($state['managed']??false)===true && hash_equals((string)($state['model']??''),$model);
@@ -436,18 +482,18 @@ PS;
   $state=$this->llamaState();
   if($state&&($state['managed']??false)===true) {
    if($this->isSameManagedLlamaModel($state,$model)&&$this->managedProcessMatches($state)&&$this->llamaApiReady((int)$state['port']))return ['ok'=>true,'already_running'=>true,'message'=>'The requested DCP-managed llama.cpp model is already running.','model'=>$model,'base_url'=>'http://127.0.0.1:'.(int)$state['port'].'/v1','port'=>(int)$state['port']];
-   throw new RuntimeException('A different DCP-managed llama.cpp model is already running. Stop it before starting another model.');
+   $this->stop('llama.cpp');
   }
   // Do not bind a requested model name to an unrelated external llama.cpp service.
   // Leave external services untouched and start the requested model on a separate port.
-  $bin=$this->llamaBinary();if($bin==='')throw new RuntimeException('llama-server is not installed or could not be detected.');
+  $bin=$this->llamaBinary();if($bin==='')throw new RuntimeException('The official llama CLI or legacy llama-server binary is not installed or could not be detected.');
+  $unifiedLlama=preg_match('/(?:^|[\\\\\\/])llama(?:\\.exe)?$/i',$bin)===1;
   $port=$this->freePort();$os=PHP_OS_FAMILY;$log=$this->storage.'/logs/llama-server.log';if(!is_dir(dirname($log)))mkdir(dirname($log),0700,true);file_put_contents($log,'',LOCK_EX);$cache=$this->llamaCacheDirectory();if(!is_dir($cache)&&!mkdir($cache,0700,true)&&!is_dir($cache))throw new RuntimeException('Could not create the private llama.cpp model cache.');$runtime=dirname($this->llamaStateFile());if(!is_dir($runtime)&&!mkdir($runtime,0700,true)&&!is_dir($runtime))throw new RuntimeException('Could not create the managed runtime state directory.');
-  $modelArgs=$customEntry?['-m',$this->customModelDirectory().DIRECTORY_SEPARATOR.(string)$customEntry['file']]:$this->llamaModelArguments($model);
-  if($customEntry&&(!is_file($modelArgs[1])||is_link($modelArgs[1])||!hash_equals((string)$customEntry['sha256'],(string)hash_file('sha256',$modelArgs[1]))))throw new RuntimeException('Imported GGUF failed its stored SHA-256 check.');
+  $modelArgs=$customEntry?['-m',$this->customModelFilePath($customEntry)]:$this->llamaModelArguments($model);
   $chatTemplateArgs=[];
   $isQwen3=$model==='qwen3:0.6b'||($customEntry&&(stripos((string)($customEntry['name']??''),'qwen3')!==false||hash_equals('ac2d97712095a558e31573f62f466a3f9d93990898b0ec79d7c974c1780d524a',strtolower((string)($customEntry['sha256']??'')))));
   if($isQwen3){if($os==='Windows')$chatTemplateArgs=['--reasoning','off'];else $chatTemplateArgs=['--chat-template-kwargs','{"enable_thinking":false}'];}
-  $args=array_merge($modelArgs,$chatTemplateArgs,['-c',(string)($customEntry?2048:$this->llamaContextSize($model)),'-n',(string)$this->llamaPredictTokens($model),'-ngl','0','--host','127.0.0.1','--port',(string)$port]);
+  $args=array_merge($unifiedLlama?['serve']:[],$modelArgs,$chatTemplateArgs,['-c',(string)($customEntry?2048:$this->llamaContextSize($model)),'-n',(string)$this->llamaPredictTokens($model),'-ngl','0','--no-webui','--host','127.0.0.1','--port',(string)$port]);
   $taskName='';
   if($os==='Windows') {
    $taskName='DCP-Managed-Llama-'.$port;
@@ -483,12 +529,13 @@ PS;
    if($pid<1){try{$this->runWindowsPowerShell(['-Command',"Unregister-ScheduledTask -TaskName '".str_replace("'","''",$taskName)."' -Confirm:$false -ErrorAction SilentlyContinue"],4);}catch(Throwable $ignored){}throw new RuntimeException('Windows did not expose the interactive DCP llama-server process. Check the llama.cpp runtime log.');}
   } else {
    $command=escapeshellarg($bin);foreach($args as $arg)$command.=' '.escapeshellarg($arg);
-   $pid=(int)$this->run('nohup env LLAMA_CACHE='.escapeshellarg($cache).' '.$command.' > '.escapeshellarg($log).' 2>&1 < /dev/null & echo $!',5);
-   if($pid<1)throw new RuntimeException('Could not launch llama-server. Check the DCP Engine activity log.');
+   $dyldPaths=$os==='Darwin'?array_values(array_filter([dirname($bin),(string)(getenv('DYLD_LIBRARY_PATH')?:'')])):[];$dyldEnv=$dyldPaths?'DYLD_LIBRARY_PATH='.escapeshellarg(implode(PATH_SEPARATOR,$dyldPaths)).' ':'';
+   $pid=(int)$this->run('nohup env '.$dyldEnv.'LLAMA_CACHE='.escapeshellarg($cache).' '.$command.' > '.escapeshellarg($log).' 2>&1 < /dev/null & echo $!',5);
+   if($pid<1)throw new RuntimeException('Could not launch llama.cpp. Check the DCP Engine activity log.');
   }
   $state=['port'=>$port,'pid'=>$pid,'binary'=>$bin,'model'=>$model,'managed'=>true,'task_name'=>$taskName,'started_at'=>date(DATE_ATOM)];
   if(file_put_contents($this->llamaStateFile(),json_encode($state,JSON_UNESCAPED_SLASHES),LOCK_EX)===false)throw new RuntimeException('Could not persist the managed llama-server process identity.');
-  if(!$this->managedProcessMatches($state)){@unlink($this->llamaStateFile());throw new RuntimeException('The launched llama-server process identity could not be verified.');}
+  if(!$this->managedProcessMatches($state)){@unlink($this->llamaStateFile());throw new RuntimeException('The launched llama.cpp process identity could not be verified.');}
   // Intel Macs can take longer to map a GGUF into memory; allow up to 60 seconds.
   $ready=false;for($attempt=0;$attempt<120;$attempt++){if($this->llamaApiReady($port)){$ready=true;break;}usleep(500000);}
   if(!$ready) {
@@ -500,23 +547,11 @@ PS;
 
  public function pull(string $model):array {
   $allowed=array_column($this->catalog,'id');
-  if(!in_array($model,$allowed,true))throw new InvalidArgumentException('Model is not in the approved free model catalogue.');
-  if($this->binary('ollama')==='')throw new RuntimeException('Install Ollama first.');
-  foreach($this->ollama()['models'] as $existing)if(($existing['id']??'')===$model||($existing['id']??'')===$model.':latest')return ['ok'=>true,'already_installed'=>true,'message'=>'This model is already downloaded.','model'=>$model];
-  if(!$this->ollama()['online'])throw new RuntimeException('Ollama is installed but not running. Start Ollama before downloading a model.');
-  $stateFile=$this->ollamaStateFile();$state=is_file($stateFile)&&!is_link($stateFile)?json_decode((string)file_get_contents($stateFile),true):null;
-  if(!is_array($state)||!($state['managed']??false)||!is_dir((string)($state['models_directory']??''))||!$this->processIdRunning((int)($state['pid']??0)))throw new RuntimeException('The running Ollama service is not using DCP Downloads storage. Stop the existing service, then start Ollama from DCP before downloading. Existing model stores will not be moved or modified.');
-  $log=$this->storage.'/logs/local-ai-pull.log';if(!is_dir(dirname($log)))mkdir(dirname($log),0700,true);file_put_contents($log,'',LOCK_EX);$bin=$this->binary('ollama');
-  if(PHP_OS_FAMILY==='Windows') {
-   $ps=$this->storage.'/local-ai-pull.ps1';$exe=str_replace("'","''",$bin);$name=str_replace("'","''",$model);$out=str_replace("'","''",$log.'.stdout.log');$err=str_replace("'","''",$log.'.stderr.log');
-   $body=<<<'PS'
-$p = Start-Process -FilePath '__EXE__' -ArgumentList @('pull','__MODEL__') -PassThru -WindowStyle Hidden -RedirectStandardOutput '__OUT__' -RedirectStandardError '__ERR__'
-Write-Output $p.Id
-PS;
-   file_put_contents($ps,str_replace(['__EXE__','__MODEL__','__OUT__','__ERR__'],[$exe,$name,$out,$err],$body)."\n");
-   $pid=(int)$this->run('powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File '.escapeshellarg($ps),8);
-   if($pid<1)throw new RuntimeException('Windows could not start the Ollama model download. Check Engine activity logs.');
-  } else $this->run('nohup '.escapeshellarg($bin).' pull '.escapeshellarg($model).' > '.escapeshellarg($log).' 2>&1 < /dev/null & echo $!',5);
-  return ['ok'=>true,'started'=>true,'pid'=>$pid??null,'message'=>'Ollama model download started. Progress and errors are written to Engine activity logs.','model'=>$model];
+  if(!in_array($model,$allowed,true))throw new InvalidArgumentException('Model is not in the approved DCP model catalogue.');
+  $result=$this->startLlama($model);
+  $result['downloaded_to']=$this->llamaCacheDirectory();
+  $result['message']='The model is stored in the root Models folder and is ready through the local llama.cpp API.';
+  return $result;
  }
+
 }

@@ -1,0 +1,844 @@
+{
+  "version": "2026-11-27-dc11",
+  "project": {
+    "name": "DCP — Desktop Connector Platform",
+    "summary": "A local-first PHP and SQLite platform that connects AI providers, local tools, device capabilities, mail, terminal workflows and a separate Cloud control plane. The installed desktop shell and the local-host web entry point use the same platform services and device-local UserData boundary.",
+    "entrypoints": [
+      "platform/index.php",
+      "platform/public/router.php",
+      "platform/bootstrap/app.php",
+      "platform/app/Controllers/ApiController.php",
+      "platform/app/Http/Routing/Router.php",
+      "platform/cloud/index.php"
+    ]
+  },
+  "nodes": [
+    {
+      "id": "ui",
+      "parent": null,
+      "label": "DCP User Interface",
+      "kind": "ui",
+      "summary": "The browser-facing interface for chat, mail, devices, terminal, tasks, settings and install assistants.",
+      "paths": [
+        "platform/public/assets/**"
+      ],
+      "stats": {
+        "files": 4,
+        "loc": 666,
+        "langs": {
+          "css": 441,
+          "javascript": 225
+        },
+        "repos": [
+          "."
+        ]
+      }
+    },
+    {
+      "id": "http",
+      "parent": null,
+      "label": "HTTP Routing and API",
+      "kind": "service",
+      "summary": "Routes local web requests through versioned controllers and the still-active legacy API controller.",
+      "paths": [
+        "platform/public/router.php",
+        "platform/index.php",
+        "platform/routes/**",
+        "platform/app/Http/**",
+        "platform/app/Controllers/ApiController.php",
+        "platform/app/Controllers/PageController.php"
+      ],
+      "stats": {
+        "files": 16,
+        "loc": 563,
+        "langs": {
+          "php": 563
+        },
+        "repos": [
+          "."
+        ]
+      }
+    },
+    {
+      "id": "application",
+      "parent": null,
+      "label": "Application Use Cases",
+      "kind": "service",
+      "summary": "Coordinates chat, mail, providers, device permissions, settings and installation workflows behind service classes.",
+      "paths": [
+        "platform/app/Services/**",
+        "platform/app/Application/**"
+      ],
+      "stats": {
+        "files": 49,
+        "loc": 2500,
+        "langs": {
+          "php": 2500
+        },
+        "repos": [
+          "."
+        ]
+      }
+    },
+    {
+      "id": "persistence",
+      "parent": null,
+      "label": "SQLite Repositories",
+      "kind": "data",
+      "summary": "Stores application entities through persistence adapters and repositories.",
+      "paths": [
+        "platform/app/Infrastructure/Persistence/**"
+      ],
+      "stats": {
+        "files": 7,
+        "loc": 256,
+        "langs": {
+          "php": 256
+        },
+        "repos": [
+          "."
+        ]
+      }
+    },
+    {
+      "id": "core",
+      "parent": null,
+      "label": "Platform Core and Memory",
+      "kind": "library",
+      "summary": "Provides shared database, cryptography, identity and memory primitives used by application services.",
+      "paths": [
+        "platform/app/Core/**",
+        "platform/app/Memory/**"
+      ],
+      "stats": {
+        "files": 11,
+        "loc": 184,
+        "langs": {
+          "php": 184
+        },
+        "repos": [
+          "."
+        ]
+      }
+    },
+    {
+      "id": "bootstrap",
+      "parent": null,
+      "label": "Bootstrap and Configuration",
+      "kind": "config",
+      "summary": "Selects the runtime profile, resolves UserData, loads services and wires the application.",
+      "paths": [
+        "platform/bootstrap/**",
+        "platform/config/**"
+      ],
+      "stats": {
+        "files": 3,
+        "loc": 199,
+        "langs": {
+          "php": 199
+        },
+        "repos": [
+          "."
+        ]
+      }
+    },
+    {
+      "id": "plugins",
+      "parent": null,
+      "label": "Provider and Tool Plugins",
+      "kind": "feature",
+      "summary": "Integrates Ollama, llama.cpp, model providers, agent runtimes, MCP and built-in tools.",
+      "paths": [
+        "platform/plugins/**"
+      ],
+      "stats": {
+        "files": 10,
+        "loc": 287,
+        "langs": {
+          "php": 287
+        },
+        "repos": [
+          "."
+        ]
+      }
+    },
+    {
+      "id": "workers",
+      "parent": null,
+      "label": "Background Workers",
+      "kind": "worker",
+      "summary": "Executes queued chat and terminal session work outside HTTP requests using PHP CLI entrypoints under platform/bin.",
+      "paths": [
+        "platform/bin/**"
+      ],
+      "stats": {
+        "files": 4,
+        "loc": 128,
+        "langs": {
+          "php": 128
+        },
+        "repos": [
+          "."
+        ]
+      }
+    },
+    {
+      "id": "platform",
+      "parent": null,
+      "label": "Installers and OS Integration",
+      "kind": "infra",
+      "summary": "Builds cross-platform packages, installs prerequisites, runs update transactions and launches the desktop wrappers.",
+      "paths": [
+        "launchers/wrappers/**",
+        "Installers/**",
+        "platform/scripts/**"
+      ],
+      "stats": {
+        "files": 39,
+        "loc": 5974,
+        "langs": {
+          "shell": 770,
+          "powershell": 689,
+          "python": 347,
+          "php": 2686,
+          "c": 50,
+          "objc": 364,
+          "csharp": 1068
+        },
+        "repos": [
+          "."
+        ]
+      }
+    },
+    {
+      "id": "cloud",
+      "parent": null,
+      "label": "DCP Cloud Control Plane",
+      "kind": "service",
+      "summary": "Provides remote account, pairing, signalling, request inbox and device coordination, separately deployable from local DCP.",
+      "paths": [
+        "platform/cloud/**"
+      ],
+      "stats": {
+        "files": 6,
+        "loc": 763,
+        "langs": {
+          "php": 327,
+          "sql": 436
+        },
+        "repos": [
+          "."
+        ]
+      }
+    },
+    {
+      "id": "tests",
+      "parent": null,
+      "label": "Verification and Contracts",
+      "kind": "test",
+      "summary": "Exercises API contracts, worker flows, provider adapters, mail, installers and safe update/rollback paths.",
+      "paths": [
+        "platform/tests/**"
+      ],
+      "stats": {
+        "files": 64,
+        "loc": 3148,
+        "langs": {
+          "php": 2138,
+          "python": 282,
+          "shell": 381,
+          "ruby": 77,
+          "powershell": 190,
+          "csharp": 80
+        },
+        "repos": [
+          "."
+        ]
+      }
+    },
+    {
+      "id": "sqlite",
+      "parent": null,
+      "label": "SQLite Database",
+      "kind": "external",
+      "summary": "Local transactional database accessed through the PDO SQLite PHP extension (pdo_sqlite). This is a PHP runtime extension, not a Composer/NuGet package; Floorplan package matching does not resolve it.",
+      "paths": [],
+      "stats": {
+        "files": 0,
+        "loc": 0,
+        "langs": {},
+        "repos": []
+      }
+    },
+    {
+      "id": "ollama",
+      "parent": null,
+      "label": "Ollama Runtime",
+      "kind": "external",
+      "summary": "Local model runtime exposing the Ollama HTTP API.",
+      "paths": [],
+      "stats": {
+        "files": 0,
+        "loc": 0,
+        "langs": {},
+        "repos": []
+      }
+    },
+    {
+      "id": "llamacpp",
+      "parent": null,
+      "label": "llama.cpp Server",
+      "kind": "external",
+      "summary": "Optional local inference server for GGUF models.",
+      "paths": [],
+      "stats": {
+        "files": 0,
+        "loc": 0,
+        "langs": {},
+        "repos": []
+      }
+    },
+    {
+      "id": "imap-smtp",
+      "parent": null,
+      "label": "External Mail Servers",
+      "kind": "external",
+      "summary": "User-configured IMAP and SMTP services used by the Mail workspace.",
+      "paths": [],
+      "stats": {
+        "files": 0,
+        "loc": 0,
+        "langs": {},
+        "repos": []
+      }
+    },
+    {
+      "id": "desktop-shell",
+      "parent": null,
+      "label": "Desktop WebView Shell",
+      "kind": "external",
+      "summary": "The macOS and Windows desktop hosts that load the local DCP HTTP service.",
+      "paths": [],
+      "stats": {
+        "files": 0,
+        "loc": 0,
+        "langs": {},
+        "repos": []
+      }
+    },
+    {
+      "id": "di-gipl-cloud",
+      "parent": null,
+      "label": "DiGiPL Cloud Hosting",
+      "kind": "external",
+      "summary": "The independently deployed Cloud API and public HTTPS endpoint.",
+      "paths": [],
+      "stats": {
+        "files": 0,
+        "loc": 0,
+        "langs": {},
+        "repos": []
+      }
+    },
+    {
+      "id": "application.services",
+      "parent": "application",
+      "label": "Domain Services",
+      "kind": "feature",
+      "summary": "Coordinates feature-specific operations, permissions, provider calls and workflows.",
+      "paths": [
+        "platform/app/Services/**"
+      ],
+      "stats": {
+        "files": 34,
+        "loc": 2335,
+        "langs": {
+          "php": 2335
+        },
+        "repos": [
+          "."
+        ]
+      }
+    },
+    {
+      "id": "application.usecases",
+      "parent": "application",
+      "label": "Application Use Cases",
+      "kind": "feature",
+      "summary": "Holds request-independent actions invoked by HTTP, workers and other adapters.",
+      "paths": [
+        "platform/app/Application/**"
+      ],
+      "stats": {
+        "files": 15,
+        "loc": 165,
+        "langs": {
+          "php": 165
+        },
+        "repos": [
+          "."
+        ]
+      }
+    },
+    {
+      "id": "platform.packaging",
+      "parent": "platform",
+      "label": "Build and Update Scripts",
+      "kind": "feature",
+      "summary": "Builds release archives and validates signed update manifests while excluding user data.",
+      "paths": [
+        "platform/scripts/**"
+      ],
+      "stats": {
+        "files": 23,
+        "loc": 4140,
+        "langs": {
+          "shell": 547,
+          "python": 347,
+          "powershell": 560,
+          "php": 2686
+        },
+        "repos": [
+          "."
+        ]
+      }
+    },
+    {
+      "id": "platform.installers",
+      "parent": "platform",
+      "label": "Installers",
+      "kind": "feature",
+      "summary": "Installs prerequisites and configures each operating system.",
+      "paths": [
+        "Installers/**"
+      ],
+      "stats": {
+        "files": 11,
+        "loc": 314,
+        "langs": {
+          "shell": 185,
+          "powershell": 129
+        },
+        "repos": [
+          "."
+        ]
+      }
+    },
+    {
+      "id": "platform.wrappers",
+      "parent": "platform",
+      "label": "Native Launchers",
+      "kind": "feature",
+      "summary": "Starts the local PHP service and WebView host for each desktop operating system.",
+      "paths": [
+        "launchers/wrappers/**"
+      ],
+      "stats": {
+        "files": 5,
+        "loc": 1520,
+        "langs": {
+          "shell": 38,
+          "c": 50,
+          "objc": 364,
+          "csharp": 1068
+        },
+        "repos": [
+          "."
+        ]
+      }
+    },
+    {
+      "id": "unassigned",
+      "parent": null,
+      "label": "Unassigned",
+      "kind": "misc",
+      "summary": "Files no node claims. Add globs in architecture.json to place them.",
+      "paths": [],
+      "stats": {
+        "files": 3,
+        "loc": 327,
+        "langs": {
+          "powershell": 121,
+          "shell": 206
+        },
+        "repos": [
+          "."
+        ]
+      }
+    }
+  ],
+  "links": [
+    {
+      "from": "tests",
+      "to": "application.services",
+      "weight": 49,
+      "kind": "uses"
+    },
+    {
+      "from": "http",
+      "to": "application.services",
+      "weight": 41,
+      "kind": "uses"
+    },
+    {
+      "from": "bootstrap",
+      "to": "application.services",
+      "weight": 27,
+      "kind": "uses"
+    },
+    {
+      "from": "tests",
+      "to": "core",
+      "weight": 23,
+      "kind": "uses"
+    },
+    {
+      "from": "plugins",
+      "to": "core",
+      "weight": 17,
+      "kind": "uses"
+    },
+    {
+      "from": "http",
+      "to": "application.usecases",
+      "weight": 15,
+      "kind": "uses"
+    },
+    {
+      "from": "application.services",
+      "to": "core",
+      "weight": 15,
+      "kind": "uses"
+    },
+    {
+      "from": "plugins",
+      "to": "application.services",
+      "weight": 12,
+      "kind": "uses"
+    },
+    {
+      "from": "bootstrap",
+      "to": "core",
+      "weight": 11,
+      "kind": "uses"
+    },
+    {
+      "from": "workers",
+      "to": "application.services",
+      "weight": 9,
+      "kind": "uses"
+    },
+    {
+      "from": "persistence",
+      "to": "application.usecases",
+      "weight": 8,
+      "kind": "uses"
+    },
+    {
+      "from": "tests",
+      "to": "bootstrap",
+      "weight": 7,
+      "kind": "uses"
+    },
+    {
+      "from": "http",
+      "to": "core",
+      "weight": 6,
+      "kind": "uses"
+    },
+    {
+      "from": "bootstrap",
+      "to": "http",
+      "weight": 6,
+      "kind": "uses"
+    },
+    {
+      "from": "tests",
+      "to": "platform.packaging",
+      "weight": 6,
+      "kind": "uses"
+    },
+    {
+      "from": "workers",
+      "to": "core",
+      "weight": 5,
+      "kind": "uses"
+    },
+    {
+      "from": "application.usecases",
+      "to": "application.services",
+      "weight": 4,
+      "kind": "uses"
+    },
+    {
+      "from": "http",
+      "to": "persistence",
+      "weight": 4,
+      "kind": "uses"
+    },
+    {
+      "from": "tests",
+      "to": "application.usecases",
+      "weight": 4,
+      "kind": "uses"
+    },
+    {
+      "from": "tests",
+      "to": "plugins",
+      "weight": 4,
+      "kind": "uses"
+    },
+    {
+      "from": "application.services",
+      "to": "application.usecases",
+      "weight": 3,
+      "kind": "uses"
+    },
+    {
+      "from": "application.services",
+      "to": "persistence",
+      "weight": 3,
+      "kind": "uses"
+    },
+    {
+      "from": "tests",
+      "to": "http",
+      "weight": 3,
+      "kind": "uses"
+    },
+    {
+      "from": "tests",
+      "to": "cloud",
+      "weight": 3,
+      "kind": "uses"
+    },
+    {
+      "from": "tests",
+      "to": "persistence",
+      "weight": 2,
+      "kind": "uses"
+    },
+    {
+      "from": "core",
+      "to": "application.services",
+      "weight": 2,
+      "kind": "uses"
+    },
+    {
+      "from": "http",
+      "to": "bootstrap",
+      "weight": 2,
+      "kind": "uses"
+    },
+    {
+      "from": "workers",
+      "to": "bootstrap",
+      "weight": 1,
+      "kind": "uses"
+    },
+    {
+      "from": "bootstrap",
+      "to": "application.usecases",
+      "weight": 1,
+      "kind": "uses"
+    },
+    {
+      "from": "bootstrap",
+      "to": "persistence",
+      "weight": 1,
+      "kind": "uses"
+    },
+    {
+      "from": "plugins",
+      "to": "bootstrap",
+      "weight": 1,
+      "kind": "uses"
+    },
+    {
+      "from": "tests",
+      "to": "platform.wrappers",
+      "weight": 1,
+      "kind": "uses"
+    }
+  ],
+  "flows": [
+    {
+      "id": "chat",
+      "title": "Local AI chat",
+      "description": "A message moves through the local API, provider runtime, worker and database.",
+      "steps": [
+        {
+          "ref": "n:ui",
+          "note": "The user selects a provider/model and sends a message."
+        },
+        {
+          "ref": "n:http",
+          "note": "The API authenticates the request and creates a chat job."
+        },
+        {
+          "ref": "n:application",
+          "note": "The chat service builds context and checks device capabilities."
+        },
+        {
+          "ref": "n:plugins",
+          "note": "The provider plugin sends the prompt to the local model runtime."
+        },
+        {
+          "ref": "n:workers",
+          "note": "The worker streams progress and stores execution checkpoints."
+        },
+        {
+          "ref": "n:persistence",
+          "note": "The response and job state are persisted."
+        },
+        {
+          "ref": "n:ui",
+          "note": "The interface shows the assistant response and available actions."
+        }
+      ]
+    },
+    {
+      "id": "mail",
+      "title": "Mail workflow",
+      "description": "A mailbox is read and summarized; outgoing mail is drafted and sent only after explicit review.",
+      "steps": [
+        {
+          "ref": "n:ui",
+          "note": "The user selects a mailbox folder or opens Compose."
+        },
+        {
+          "ref": "n:http",
+          "note": "The Mail API validates the request."
+        },
+        {
+          "ref": "n:application",
+          "note": "MailService reads folder/message data or prepares an AI draft."
+        },
+        {
+          "ref": "n:imap-smtp",
+          "note": "The service communicates with IMAP or SMTP."
+        },
+        {
+          "ref": "n:persistence",
+          "note": "Mail settings and metadata remain stored locally."
+        },
+        {
+          "ref": "n:ui",
+          "note": "The user reviews the complete message before any send action."
+        }
+      ]
+    },
+    {
+      "id": "remote-execution",
+      "title": "Permissioned remote action",
+      "description": "An AI tool request is checked against explicit device capabilities and approved by the target when needed.",
+      "steps": [
+        {
+          "ref": "n:ui",
+          "note": "A user requests a task involving a device."
+        },
+        {
+          "ref": "n:http",
+          "note": "The task is authenticated and submitted."
+        },
+        {
+          "ref": "n:application",
+          "note": "Capability grants, target identity and requested effects are checked."
+        },
+        {
+          "ref": "n:cloud",
+          "note": "The remote target receives a pairing or approval request when a grant is absent."
+        },
+        {
+          "ref": "n:workers",
+          "note": "The permitted action executes only after the required approval."
+        },
+        {
+          "ref": "n:persistence",
+          "note": "The execution result and audit state are recorded."
+        },
+        {
+          "ref": "n:ui",
+          "note": "The requester sees the result and its approval status."
+        }
+      ]
+    },
+    {
+      "id": "safe-update",
+      "title": "Cross-platform update",
+      "description": "Signed release packages update application files while preserving local data and allowing rollback.",
+      "steps": [
+        {
+          "ref": "n:platform",
+          "note": "The OS wrapper discovers a signed release and stages the package."
+        },
+        {
+          "ref": "n:http",
+          "note": "The local service reports health and current version state."
+        },
+        {
+          "ref": "n:platform",
+          "note": "Manifest and archive paths are validated before mutation."
+        },
+        {
+          "ref": "n:sqlite",
+          "note": "The updater leaves SQLite databases and keys untouched."
+        },
+        {
+          "ref": "n:platform",
+          "note": "The application payload is replaced and health verification gates commit."
+        },
+        {
+          "ref": "n:tests",
+          "note": "Contract tests cover full/delta package safety and rollback."
+        }
+      ]
+    }
+  ],
+  "health": {
+    "summary": {
+      "high": 0,
+      "medium": 0,
+      "low": 0
+    },
+    "issues": [],
+    "checked": [
+      {
+        "check": "endpoints",
+        "label": "Endpoint sign-in",
+        "checked": false,
+        "text": "not checked: 1 endpoint found, but set up in a way Floorplan can’t check for a login yet"
+      },
+      {
+        "check": "supabase",
+        "label": "Supabase table rules",
+        "checked": false,
+        "text": "no Supabase found"
+      },
+      {
+        "check": "firebase",
+        "label": "Firebase rules",
+        "checked": false,
+        "text": "no rules files found"
+      },
+      {
+        "check": "stripe",
+        "label": "Stripe webhooks",
+        "checked": false,
+        "text": "no Stripe code found"
+      },
+      {
+        "check": "secrets",
+        "label": "Secrets in code",
+        "checked": true,
+        "text": "read 281 files"
+      }
+    ],
+    "manual_review": {
+      "reviewed_at": "2026-11-28",
+      "finding_id": "secret:platform/scripts/sign-update-manifest.sh",
+      "status": "false_positive",
+      "evidence": "The signing script reads DCP_RELEASE_SIGNING_PRIVATE_KEY_B64 from the process environment, decodes it into a mode-0600 temporary file, and removes the temporary directory on exit. No embedded PEM private key is present in the repository script."
+    }
+  }
+}

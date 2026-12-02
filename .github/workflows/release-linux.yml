@@ -29,7 +29,7 @@ jobs:
       - name: Verify package and linked runtime dependencies
         run: |
           set -euo pipefail
-          ROOT=platform/dist/linux
+          ROOT=dist/linux
           test -x "$ROOT/DCP"
           test -x "$ROOT/Run-DCP.sh"
           test -x "$ROOT/Install-DCP-Launcher.sh"
@@ -37,10 +37,11 @@ jobs:
           test -f "$ROOT/platform/public/router.php"
           test -s "$ROOT/platform/update/release-public.pem"
           test -s "$ROOT/platform/update/manifest.schema.json"
+          test -s "$ROOT/platform/AI-AGENT-GUIDE.md"
           test -f "$ROOT/platform/app/Core/Database.php"
           test -f "$ROOT/platform/app/Controllers/ApiController.php"
-          test -f "$ROOT/platform/dcp-env/manifests/php-runtime.json"
-          test -f "$ROOT/platform/dcp-env/README.md"
+          test -f "$ROOT/dcp-env/manifests/php-runtime.json"
+          test -f "$ROOT/dcp-env/README.md"
           test -s "$ROOT/platform/version.json"
           PACKAGE_VERSION="$(php -r '$v=json_decode(file_get_contents($argv[1]),true); echo $v["version"] ?? "";' "$ROOT/platform/version.json")"
           test "$PACKAGE_VERSION" = "${GITHUB_REF_NAME#v}"
@@ -48,12 +49,13 @@ jobs:
           test "$PACKAGE_TAG" = "$GITHUB_REF_NAME"
           PACKAGE_REVISION="$(php -r '$v=json_decode(file_get_contents($argv[1]),true); echo $v["packageRevision"] ?? 0;' "$ROOT/platform/version.json")"
           test "$PACKAGE_REVISION" -ge 1
-          test ! -d "$ROOT/platform/dcp-env/build"
-          test -d "$ROOT/DCP-UserData/Linux/data"
-          test -d "$ROOT/DCP-UserData/Linux/storage"
-          test -f "$ROOT/DCP-UserData/README.txt"
-          test ! -f "$ROOT/DCP-UserData/Linux/storage/keys/master.key"
-          test ! -f "$ROOT/DCP-UserData/Linux/data/dcp.sqlite"
+          test ! -d "$ROOT/dcp-env/build"
+          test -d "$ROOT/platform/UserData/Linux/data"
+          test -d "$ROOT/platform/UserData/Linux/storage"
+          test -f "$ROOT/platform/UserData/README.txt"
+          test ! -f "$ROOT/platform/UserData/Linux/storage/keys/master.key"
+          test ! -f "$ROOT/platform/UserData/Linux/data/dcp.sqlite"
+          test ! -e "$ROOT/DCP-UserData"
           bash -n "$ROOT/Run-DCP.sh" "$ROOT/Install-DCP-Launcher.sh" platform/Install-DCP-Online.sh
           php "$ROOT/platform/scripts/verify-runtime.php"
           if ldd "$ROOT/DCP" | grep -q 'not found'; then
@@ -67,12 +69,12 @@ jobs:
           fi
 
       - name: Smoke-test packaged Linux application
-        run: bash platform/tests/linux-package-smoke.sh platform/dist/linux
+        run: bash platform/tests/linux-package-smoke.sh dist/linux
 
       - name: Create Linux release archive and checksum
         run: |
           set -euo pipefail
-          tar -czf DCP-Linux-x64.tar.gz -C platform/dist/linux .
+          tar -czf DCP-Linux-x64.tar.gz -C dist/linux .
           sha256sum DCP-Linux-x64.tar.gz > DCP-Linux-x64.tar.gz.sha256
           test -s DCP-Linux-x64.tar.gz
           test -s DCP-Linux-x64.tar.gz.sha256

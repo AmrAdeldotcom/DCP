@@ -12,9 +12,11 @@ The current installation already has users, API tokens and devices. Preserve the
 
 1. Open phpMyAdmin or the MySQL console for the existing DCP Cloud database.
 2. Import **`schema.migrate.sql`** before uploading matching PHP code. It is designed to be safe to re-run; existing account/device rows, pairing scopes, revocation state and token hashes are preserved.
-3. Verify the required columns, especially `device_pairings.presence_paused_at DATETIME NULL` and the API-token scope fields. A successful database connection alone does not prove that the schema is current.
+3. Verify the required columns, especially `device_pairings.presence_paused_at DATETIME NULL` and the API-token scope fields.
+4. Add `DCP_PAIRING_PIN_SECRET` to the existing private `.env` using a newly generated value from `openssl rand -hex 32`. Do not commit or upload the secret into the repository. Keep it stable across routine deploys; rotating it invalidates any currently displayed PINs.
+5. Verify the pairing PIN endpoint returns a six-digit PIN and `expires_in: 30` for an authenticated device before enabling the header indicator. A successful database connection alone does not prove that the schema is current.
 4. In Hostinger File Manager, open the actual document root for `dcp.amradel.com`.
-5. Upload the updated `index.php`, `token.php` and `.htaccess` from this folder. Keep `index.php` and `token.php` mode 600 and `.htaccess` mode 644 so LiteSpeed can read the rewrite rules; the helper `token.php` is explicitly denied to direct HTTP requests.
+6. Upload the updated `index.php`, `token.php` and `.htaccess` from this folder. Keep `index.php` and `token.php` mode 600 and `.htaccess` mode 644 so LiteSpeed can read the rewrite rules; the helper `token.php` is explicitly denied to direct HTTP requests.
 6. Do not replace `.env`, and do not re-import `schema.mysql.sql` into the existing database. Keep schema files, deployment notes and archives outside the public document root.
 
 ## Brand-new installation
@@ -44,7 +46,7 @@ If the response is HTTP 503, check the Hostinger PHP error log and confirm that 
 ## Device identity and pairing behavior
 
 - Each DCP installation automatically registers a device identity with a unique device ID and a long-lived device token. The token is stored encrypted in the local DCP database and is never displayed or copied.
-- To pair devices, the owner creates a one-time pairing code. It expires after 10 minutes and can be used once.
+- To pair devices, the owner creates a 24-hour invitation code/URL that can be used once. The requester must also enter the owner device ID and the current rotating six-digit PIN; the PIN expires after 30 seconds. The established connection/session lease is independent from both invitation and PIN expiry.
 - The second device enters the code and sends a pairing request. The first device must approve or reject it.
 - The owner chooses the supported permissions at approval time: device presence and signaling.
 - Either paired endpoint may pause/resume the shared presence view only when presence was granted. Pausing hides online/last-seen state but does not revoke the pairing or change signaling permission; Revoke remains the separate full-access removal action.

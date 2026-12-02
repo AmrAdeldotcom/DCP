@@ -30,11 +30,11 @@ DCP/
 ## Portable runtime
 - dcp-env is an application-managed dependency store, not a shared cross-OS Python venv.
 - Bootstrap creates one Python virtual environment per OS/architecture and installs only pinned requirements.
-- PHP runtime, llama.cpp, Ollama helpers, Desktop Commander and DeepSeek Harness each have OS/architecture manifests, install/update/verify scripts and checksums.
+- PHP runtime and the bundled llama.cpp engine have OS/architecture manifests, install/update/verify scripts and checksums. Desktop Commander and DeepSeek Harness remain independent system-level agents.
 - Prefer an existing system installation when healthy. DCP-managed runtime is the fallback and is never allowed to overwrite a system installation.
 - GGUF and model data live in a user data/model directory, not in the application bundle and not in Git.
 - llama.cpp assets are split by architecture; the existing llama-b10625 macOS x64 build is a legacy Intel asset, not a universal binary.
-- Ollama is generally an external service/application. DCP installs it only on explicit user action and manages only the DCP-owned instance.
+- Ollama remains an optional legacy external provider adapter only; DCP Local AI does not install, start, stop, discover or use system-wide Ollama. The bundled llama.cpp runtime is the sole managed local inference engine.
 - Runtime updates are independent from application updates and are atomic/rollback-capable.
 
 ## Configuration

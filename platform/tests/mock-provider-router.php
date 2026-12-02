@@ -18,7 +18,9 @@ if($path==='/v1/devices/link-account'||$path==='/v1/devices/unlink-account'){ech
 if($path==='/v1/devices/heartbeat'){echo json_encode(['ok'=>true,'device_id'=>$deviceId,'devices'=>[['id'=>$pairId,'label'=>'Mock Peer','platform'=>'Linux','presence_granted'=>true,'presence_paused'=>false,'presence_enabled'=>true,'online'=>1]],'pairing_requests'=>[]]);return;}
 if($path==='/v1/paired-devices'&&$method==='GET'){echo json_encode(['devices'=>[['id'=>$pairId,'label'=>'Mock Peer','platform'=>'Linux','presence_granted'=>true,'presence_paused'=>false,'presence_enabled'=>true,'online'=>1]]]);return;}
 if($path==='/v1/pairing-requests'&&$method==='GET'){echo json_encode(['requests'=>[]]);return;}
-if($path==='/v1/pairing-codes'){echo json_encode(['code'=>'DCP-MOCK-PAIR','expires_in'=>600]);return;}
+if($path==='/v1/pairing-pin'){echo json_encode(['pin'=>'654321','expires_in'=>30,'expires_at'=>gmdate('c',intdiv(time(),30)*30+30)]);return;}
+if($path==='/v1/pairing-codes'){echo json_encode(['code'=>'DCP-MOCK-PAIR','expires_in'=>86400]);return;}
+if($path==='/v1/pairing-pin'){echo json_encode(['pin'=>'654321','expires_in'=>30,'expires_at'=>gmdate('c',intdiv(time(),30)*30+30),'device_id'=>'00000000-0000-4000-8000-000000000001']);return;}
 if($path==='/v1/pairing-requests'&&$method==='POST'){echo json_encode(['request_id'=>$pairId,'status'=>'pending']);return;}
 if(preg_match('#^/v1/pairing-requests/[a-f0-9-]{36}/decision$#',$path)){echo json_encode(['ok'=>true,'status'=>($body['accept']??false)?'accepted':'rejected','scopes'=>$body['scopes']??[]]);return;}
 if(preg_match('#^/v1/paired-devices/[a-f0-9-]{36}/presence$#',$path)){echo json_encode(['ok'=>true,'paused'=>($body['paused']??false)===true,'presence_enabled'=>($body['paused']??false)!==true]);return;}

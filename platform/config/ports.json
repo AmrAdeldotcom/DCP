@@ -9,6 +9,14 @@
       "bind": "127.0.0.1"
     },
     {
+      "service": "dcp-local-ui-api-compatibility",
+      "logical_code": 210777,
+      "tcp": 60777,
+      "status": "active",
+      "bind": "127.0.0.1",
+      "managed_by": "macOS desktop wrapper"
+    },
+    {
       "service": "dcp-mcp",
       "logical_code": 310707,
       "tcp": 60707,
@@ -49,6 +57,14 @@
       "tcp": 60216,
       "status": "reserved",
       "bind": "127.0.0.1"
+    },
+    {
+      "service": "dcp-browser-bridge",
+      "logical_code": 220778,
+      "tcp": 60778,
+      "status": "on-demand",
+      "bind": "127.0.0.1",
+      "managed_by": "DcpBrowserBridgeService"
     }
   ]
 }

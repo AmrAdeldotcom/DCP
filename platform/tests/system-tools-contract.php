@@ -15,6 +15,7 @@ if (!is_string($page) || !is_string($js) || !is_string($api) || !is_string($term
 $checks = [
     'provider CRUD page exposes provider list and add action' => str_contains($page, 'id="provider-list"') && str_contains($page, 'id="add-provider"') && str_contains($js, 'function providerModal'),
     'agent adapters have a dedicated status list' => str_contains($page, 'id="agent-list"') && str_contains($js, "api('/api/agents')"),
+    'DCP Local Node is presented as built-in and never opens an external agent installer modal' => str_contains($js, "const localNode=a.id==='dcp-node'") && str_contains($js, 'Managed automatically by the DCP desktop application.') && str_contains($js, "if(id==='dcp-node')"),
     'agent status API is backed by AgentService' => str_contains($api, "if(\$method==='GET'&&\$path==='/api/agents')") && str_contains($api, '$this->agents->all()'),
     'terminal page exposes keyboard-submittable form and output' => str_contains($page, 'id="terminal-form"') && str_contains($page, 'id="terminal-command"') && str_contains($page, 'id="terminal-output"') && str_contains($js, "$('#terminal-form').onsubmit=async e=>{e.preventDefault()"),
     'terminal API is disabled in web preview and runs the full shell as the current OS user' => str_contains($api, "if(\$method==='POST'&&\$path==='/api/terminal/run')") && str_contains($api, "'web-preview'") && str_contains($api, '$this->terminal->execute'),
@@ -36,5 +37,5 @@ foreach ($checks as $label => $ok) {
 echo $failed === 0 ? "ALL SYSTEM TOOLS CONTRACT CHECKS PASSED\n" : "$failed SYSTEM TOOLS CONTRACT CHECK(S) FAILED\n";
 exit($failed === 0 ? 0 : 1);
 
-$wrapper=(string)file_get_contents(dirname(__DIR__).'/wrappers/macos/main.m');
+$wrapper=(string)file_get_contents(dirname(__DIR__).'/../launchers/wrappers/macos/main.m');
 ok(str_contains($wrapper,'environment[@"TMPDIR"]=@"/tmp";'),'macOS wrapper normalizes TMPDIR so bundled PHP can reach external HTTPS services');

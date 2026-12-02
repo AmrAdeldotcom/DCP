@@ -111,7 +111,7 @@ try {
         'a correctly signed manifest for another platform is rejected'
     );
 
-    foreach (['platform/../escape.txt', 'DCP-UserData/Linux/data/dcp.sqlite', 'platform/storage/keys/master.key', 'platform/config/.env.local'] as $unsafePath) {
+    foreach (['platform/../escape.txt', 'DCP-UserData/Linux/data/dcp.sqlite', 'platform/UserData/Linux/data/dcp.sqlite', 'platform/storage/keys/master.key', 'platform/config/.env.local'] as $unsafePath) {
         $unsafe = $manifest;
         $unsafe['delta']['files'][0]['path'] = $unsafePath;
         [$unsafeBytes, $unsafeSignature] = $sign($unsafe);
@@ -128,7 +128,7 @@ try {
     manifest_ok($safeExampleResult['strategy'] === 'delta', 'safe .env.example template is accepted in a signed update manifest');
 
     $unsafeFullDeletion = $manifest;
-    $unsafeFullDeletion['full']['deleted'] = ['DCP-UserData/Linux/data/dcp.sqlite'];
+    $unsafeFullDeletion['full']['deleted'] = ['platform/UserData/Linux/data/dcp.sqlite'];
     [$fullDeleteBytes, $fullDeleteSignature] = $sign($unsafeFullDeletion);
     manifest_rejected(
         static fn() => DcpUpdateManifest::inspect($fullDeleteBytes, $fullDeleteSignature, $publicPath, 'linux', 'x64', '1.0.0-alpha.9', 0, hash_file('sha256', $publicPath)),

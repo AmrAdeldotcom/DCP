@@ -46,7 +46,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          ROOT=platform/dist/linux
+          ROOT=dist/linux
           CHECK_ROOT="$(mktemp -d "$RUNNER_TEMP/dcp-linux-updater-check.XXXXXX")"
           trap 'rm -rf "$CHECK_ROOT"' EXIT
           cp -a "$ROOT/." "$CHECK_ROOT/"
@@ -54,7 +54,7 @@ jobs:
           echo "$RESULT"
           php -r '$d=json_decode($argv[1],true,512,JSON_THROW_ON_ERROR); if (($d["ok"] ?? false) !== true || !is_bool($d["available"] ?? null) || (isset($d["retryable"]) && !is_bool($d["retryable"]))) exit(1);' "$RESULT"
       - name: Archive Linux package with executable permissions
-        run: tar -czf DCP-Linux-distro-test.tar.gz -C platform/dist/linux .
+        run: tar -czf DCP-Linux-distro-test.tar.gz -C dist/linux .
       - name: Upload Linux package archive
         uses: actions/upload-artifact@v4
         with:
@@ -91,14 +91,14 @@ jobs:
       - name: Extract Linux package preserving executable permissions
         shell: bash
         run: |
-          mkdir -p platform/dist/linux
+          mkdir -p dist/linux
           test -f dcp-linux-artifact/DCP-Linux-distro-test.tar.gz
-          tar -xzf dcp-linux-artifact/DCP-Linux-distro-test.tar.gz -C platform/dist/linux
+          tar -xzf dcp-linux-artifact/DCP-Linux-distro-test.tar.gz -C dist/linux
       - name: Verify Kali libraries and package contents
         shell: bash
         run: |
           set -euxo pipefail
-          ROOT=platform/dist/linux
+          ROOT=dist/linux
           test -x "$ROOT/DCP"
           test -x "$ROOT/Run-DCP.sh"
           test -f "$ROOT/platform/app/Core/Database.php"
@@ -109,14 +109,14 @@ jobs:
           php "$ROOT/platform/scripts/verify-runtime.php"
       - name: Smoke-test packaged DCP HTTP API on Kali
         shell: bash
-        run: bash platform/tests/linux-package-smoke.sh platform/dist/linux
+        run: bash platform/tests/linux-package-smoke.sh dist/linux
       - name: Run the packaged updater check on Kali Rolling
         shell: bash
         run: |
           set -euo pipefail
           CHECK_ROOT="$(mktemp -d "$PWD/dcp-kali-updater-check.XXXXXX")"
           trap 'rm -rf "$CHECK_ROOT"' EXIT
-          cp -a platform/dist/linux/. "$CHECK_ROOT/"
+          cp -a dist/linux/. "$CHECK_ROOT/"
           RESULT="$(DCP_INSTALL_ROOT="$CHECK_ROOT" php "$CHECK_ROOT/platform/scripts/update-linux.php" --check)"
           echo "$RESULT"
           php -r '$d=json_decode($argv[1],true,512,JSON_THROW_ON_ERROR); if (($d["ok"] ?? false) !== true || !is_bool($d["available"] ?? null) || (isset($d["retryable"]) && !is_bool($d["retryable"]))) exit(1);' "$RESULT"

@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+
+
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>DCP</AssemblyName>
+    <RootNamespace>DCP</RootNamespace>
+    <ApplicationIcon>../../../platform/public/assets/dcp.ico</ApplicationIcon>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <InformationalVersion Condition="'$(DCPVersion)' != ''">$(DCPVersion)</InformationalVersion>
+    <InformationalVersion Condition="'$(DCPVersion)' == ''">1.0.1-beta.100</InformationalVersion>
+    <DCPPackageRevision Condition="'$(DCPPackageRevision)' == ''">100</DCPPackageRevision>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(RuntimeIdentifier)' == 'win-x64'">
+    <SelfContained>true</SelfContained>
+    <UseAppHost>true</UseAppHost>
+    <PublishSingleFile>false</PublishSingleFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <AssemblyMetadata Include="DCPVersion" Value="$(DCPVersion)" Condition="'$(DCPVersion)' != ''" />
+    <AssemblyMetadata Include="DCPPackageRevision" Value="$(DCPPackageRevision)" />
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.3650.58" />
+  </ItemGroup>
+</Project>

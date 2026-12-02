@@ -1,0 +1,17 @@
+{
+  "name": "@digipl/dcp-browser-bridge",
+  "version": "0.1.0-alpha.1",
+  "private": true,
+  "description": "DCP Local controlled browser adapter using stable Playwright Core",
+  "license": "UNLICENSED",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "check": "node --check server.js"
+  },
+  "dependencies": {
+    "playwright-core": "1.65.2"
+  }
+}

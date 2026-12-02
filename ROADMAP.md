@@ -42,8 +42,8 @@
 ## Stage 5 — Local AI and custom models
 - [ ] Fix chat provider/model discovery and response handling.
 - [ ] Add custom GGUF import with size/hash/free-space validation.
-- [ ] Manage llama.cpp and Ollama models (import/convert/create/list/run/stop/delete).
-- [ ] Preserve external Ollama installation and detect its custom paths.
+- [ ] Manage DCP-bundled llama.cpp models (raw import, GGUF conversion, quantize, imatrix, split/merge, list/run/stop/delete).
+- [ ] Keep existing system-wide Ollama installations untouched; do not use them as DCP Local AI runtime.
 - [ ] Separate system and DCP-managed runtimes and model directories.
 
 ## Stage 6 — Device collaboration and agents

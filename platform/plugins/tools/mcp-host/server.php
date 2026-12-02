@@ -8,6 +8,7 @@ if (PHP_SAPI !== 'cli') {
 
 $root = dirname(__DIR__, 3);
 $config = require $root . '/config/app.php';
+require_once $root . '/bootstrap/autoload.php';
 
 require $root . '/app/Core/Database.php';
 require $root . '/app/Core/Crypto.php';
@@ -51,6 +52,7 @@ $registry = new DcpToolRegistry($config, $db, $provider, $devices, $terminal, $p
 $tools = $registry->definitions();
 
 $memory = new DcpMemoryService($config);
+$chatMemory = new \Dcp\Services\ConversationMemoryService($db,$config);
 $memoryTools = [
     ['name'=>'dcp_memory_bootstrap','description'=>'Load compact hierarchical Markdown+JSON project memory.','inputSchema'=>['type'=>'object','properties'=>['project'=>['type'=>'string','maxLength'=>80],'agent'=>['type'=>'string','maxLength'=>80]],'additionalProperties'=>false],'annotations'=>['readOnlyHint'=>true]],
     ['name'=>'dcp_memory_recall','description'=>'Recall bounded memory snippets relevant to a query.','inputSchema'=>['type'=>'object','properties'=>['query'=>['type'=>'string','minLength'=>1,'maxLength'=>2000],'project'=>['type'=>'string','maxLength'=>80],'agent'=>['type'=>'string','maxLength'=>80],'limit'=>['type'=>'integer','minimum'=>1,'maximum'=>8]],'required'=>['query','project'],'additionalProperties'=>false],'annotations'=>['readOnlyHint'=>true]],
@@ -62,6 +64,23 @@ $memoryTools = [
 if (getenv('DCP_MCP_MEMORY_TOOLS') === '1') {
     $tools = array_merge($tools, array_slice($memoryTools, 0, 3));
 }
+$chatMemoryTools = [
+    ['name'=>'dcp_chat_memory_list','description'=>'List recent local DCP conversations available for memory retrieval.','inputSchema'=>['type'=>'object','properties'=>['limit'=>['type'=>'integer','minimum'=>1,'maximum'=>100]],'additionalProperties'=>false],'annotations'=>['readOnlyHint'=>true]],
+    ['name'=>'dcp_chat_memory_outline','description'=>'Read the hierarchical chapter outline for one DCP conversation.','inputSchema'=>['type'=>'object','properties'=>['conversation_id'=>['type'=>'string','minLength'=>20,'maxLength'=>69]],'required'=>['conversation_id'],'additionalProperties'=>false],'annotations'=>['readOnlyHint'=>true]],
+    ['name'=>'dcp_chat_memory_messages','description'=>'Read a bounded page of original messages from a DCP conversation.','inputSchema'=>['type'=>'object','properties'=>['conversation_id'=>['type'=>'string','minLength'=>20,'maxLength'=>69],'after'=>['type'=>'integer','minimum'=>0],'limit'=>['type'=>'integer','minimum'=>1,'maximum'=>100]],'required'=>['conversation_id'],'additionalProperties'=>false],'annotations'=>['readOnlyHint'=>true]],
+    ['name'=>'dcp_chat_memory_chapter','description'=>'Read one chapter and its original messages from a DCP conversation.','inputSchema'=>['type'=>'object','properties'=>['conversation_id'=>['type'=>'string','minLength'=>20,'maxLength'=>69],'chapter_id'=>['type'=>'string','pattern'=>'^chapter_[0-9]{4,8}$']],'required'=>['conversation_id','chapter_id'],'additionalProperties'=>false],'annotations'=>['readOnlyHint'=>true]],
+    ['name'=>'dcp_chat_memory_search','description'=>'Search across old and recent DCP conversations using the local full-text index.','inputSchema'=>['type'=>'object','properties'=>['query'=>['type'=>'string','minLength'=>1,'maxLength'=>2000],'limit'=>['type'=>'integer','minimum'=>1,'maximum'=>50]],'required'=>['query'],'additionalProperties'=>false],'annotations'=>['readOnlyHint'=>true]]
+];
+$tools = array_merge($tools,$chatMemoryTools);
+$readOnlyMode = getenv('DCP_MCP_READ_ONLY') === '1';
+$readOnlyCapabilities = ['platform.status','resource.discover','resource.invoke','browser.read','filesystem.read','cloud.status','process.read'];
+if ($readOnlyMode) $tools = array_values(array_filter($tools, static function(array $tool) use ($registry,$readOnlyCapabilities): bool {
+    if (empty($tool['annotations']['readOnlyHint'])) return false;
+    $name = (string)($tool['name'] ?? '');
+    if (str_starts_with($name,'dcp_memory_') || str_starts_with($name,'dcp_chat_memory_')) return true;
+    try { $policy = $registry->policy($name); return in_array((string)($policy['capability'] ?? ''),$readOnlyCapabilities,true); } catch (Throwable) { return false; }
+}));
+$allowedToolNames = array_fill_keys(array_map(static fn(array $tool): string => (string)($tool['name'] ?? ''), $tools), true);
 
 $logoPath = $root . '/public/assets/dcp-logo.png';
 $logoDataUri = null;
@@ -153,9 +172,21 @@ while (true) {
                     } elseif ($method === 'tools/call') {
                         $name = (string)($params['name'] ?? '');
                         $arguments = is_array($params['arguments'] ?? null) ? $params['arguments'] : [];
+                        if ($readOnlyMode && !isset($allowedToolNames[$name])) throw new RuntimeException('This DCP MCP profile exposes read-only tools only; requested tool is not permitted.');
+                        $chatMemoryRead = ['dcp_chat_memory_list','dcp_chat_memory_outline','dcp_chat_memory_messages','dcp_chat_memory_chapter','dcp_chat_memory_search'];
                         $memoryRead = ['dcp_memory_bootstrap','dcp_memory_recall','dcp_memory_read'];
                         $memoryWrite = ['dcp_memory_remember','dcp_memory_retire'];
-                        if (in_array($name, $memoryRead, true)) {
+                        if (in_array($name, $chatMemoryRead, true)) {
+                            $conversationId = (string)($arguments['conversation_id'] ?? '');
+                            $value = match($name) {
+                                'dcp_chat_memory_list' => $chatMemory->listConversations((int)($arguments['limit'] ?? 50)),
+                                'dcp_chat_memory_outline' => $chatMemory->outline($conversationId),
+                                'dcp_chat_memory_messages' => $chatMemory->messages($conversationId,(int)($arguments['after'] ?? 0),(int)($arguments['limit'] ?? 50)),
+                                'dcp_chat_memory_chapter' => $chatMemory->chapter($conversationId,(string)($arguments['chapter_id'] ?? '')),
+                                'dcp_chat_memory_search' => $chatMemory->search((string)($arguments['query'] ?? ''),(int)($arguments['limit'] ?? 20)),
+                            };
+                            $result = dcpMcpText($value);
+                        } elseif (in_array($name, $memoryRead, true)) {
                             if ($name === 'dcp_memory_bootstrap') {
                                 $value = $memory->bootstrap((string)($arguments['project'] ?? 'global'), (string)($arguments['agent'] ?? 'any'));
                             } elseif ($name === 'dcp_memory_recall') {

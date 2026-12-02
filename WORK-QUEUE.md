@@ -1,3 +1,81 @@
+## 2026-12-01 — DC12 follow-up / Local Node and dual-loopback lifecycle
+
+- Fixed the Agent adapters UI: `DCP Local Node` is built into the DCP app and no longer renders Stop / Install / Repair controls or opens the DSH installation assistant. It now explicitly states that PHP + SQLite are bundled and no separate Node.js/Python install is required. Added a system-tools regression contract for this behavior.
+- Added `127.0.0.1:60777` as a macOS compatibility listener alongside the canonical `127.0.0.1:60776`. Both serve the same DCP public root/router/API; both are tracked as wrapper-owned PHP child processes with private PID markers and are terminated before marker cleanup on normal app quit. A stale alias listener is reaped only if its PID, PHP binary, router path and exact listen address match DCP's marker. Unrelated listeners are never killed.
+- Updated `platform/config/ports.json`: 60776 and 60777 are active loopback UI/API listeners; 60707, 60603, 60908, 60808, 60214 and 60216 remain reserved and are not opened because those services are not yet implemented/activated.
+- Rebuilt native Intel `DCP.app` in the source checkout at Build 123, beta.101, with strict ad-hoc code-signature verification. Updated staged Build-123 platform JS and ports manifest only; the existing staging app bundle remains Build 122 and must not be treated as the rebuilt native app. Active app is launched from `/Volumes/Data/DiGiPL/DCP/DCP-Source/DCP.app`.
+- Verified both root pages return HTTP 200 and identical DCP HTML; both `/api/bootstrap` endpoints return HTTP 200; `/api/status` returns PHP 8.5.9 + SQLite healthy. Both listener ports are independently owned by their expected PHP processes.
+- Lifecycle E2E: started managed Gemma 3 1B on a dynamically allocated loopback port, quit DCP through the native app, then verified DCP PHP (60776), compatibility PHP (60777) and llama-server model port were all released. DSH Web (3080) and Ollama (11434) remain running as independent user-installed services; DCP must not terminate those external apps on exit. Desktop Commander Remote is a separate stdio process and is not a DCP TCP listener.
+- Full `php platform/tests/run.php` suite passed after the UI and wrapper changes (exit 0), including the new Local Node UI contract and dual-port lifecycle source contracts. Native macOS Objective-C syntax, JS syntax, JSON manifest and `git diff --check` passed.
+- App relaunched and left open from the source Build 123 bundle. Live `/api/agents` confirms DCP Local Node connected; DSH process and Web listener are connected; Desktop Commander Remote process is running but not authorized/connected. Local AI is stopped after lifecycle testing and starts on demand from Local AI Manager/Chat.
+
+## 2026-12-01 — DCP DC12 continuation / Build 123 integration checkpoint
+
+- Current source checkout: `/Volumes/Data/DiGiPL/DCP/DCP-Source`; branch `feature/local-ai-runtime-discovery`, HEAD `35ba4fc`. The feature worktree remains intentionally dirty. Do not reset, wholesale-stage, commit, push, release or deploy the feature branch without a new explicit instruction.
+- Rebuilt the native Intel macOS `DCP.app` wrapper from `launchers/wrappers/macos/build-macos.sh` after preserving the previous bundle at `/Volumes/Data/DiGiPL/Backups/DCP-Beta123-pre-wrapper-rebuild-20261201/DCP.app`. Ad-hoc signature and strict bundle verification passed. Bundle reports `1.0.1-beta.101`, Build `123`.
+- Updated stale regression expectations after the launcher restructure: wrapper sources now live in `launchers/wrappers/`, package metadata is Build 123, model storage is root `Models/<OS>`, DCP uses bundled llama.cpp only, and chat-worker tests provision a real mock provider record. The complete `php platform/tests/run.php` suite passes (exit 0), including Q012 Tasks 5/6/7, signed Device Agent API E2E, 35-tool MCP registry, local Streamable HTTP MCP, approval-bound tool execution, Cloud Resource Mesh and hierarchical conversation memory.
+- Static validation after the restructure: 187 PHP files lint clean; Node syntax clean; all shell scripts pass `bash -n`; 40 PowerShell files parse; all 16 GitHub workflow YAML files parse; `git diff --check` passes.
+- Fixed a live macOS process-isolation bug in `LocalAIService::run()`: POSIX helper launches now close inherited non-stdio file descriptors before exec. Before the fix, llama-server inherited the PHP desktop listener socket (same socket inode/port); after the fix, PHP alone owns the DCP listener and llama-server owns only its own model port. Added a regression contract and re-ran the complete suite successfully.
+- Live native DCP Chat test passed through the app's PHP server and Gemma 3 1B Q8 GGUF: `DCP_NATIVE_CHAT_READY`. A second test through the standalone PHP server also passed: `DCP_FD_CLEAN_MODEL_READY`. Model file remains in root `Models/macOS/gguf`; llama.cpp is the bundled Intel SSE4.2 runtime.
+- Cloud account `dcp@amradel.com` is linked. The standalone PHP test server successfully completed Cloud heartbeat (`connected=true`); no Cloud devices or pairing requests are currently registered. The native app's PHP server at `127.0.0.1:60776` still reports a 2-second outbound Cloud connection timeout, while the same PHP source/config works from a shell-launched server. Little Snitch network extension/daemon is installed and running. Likely next check: inspect/approve the outbound rule for `/usr/local/bin/php` (and DCP if requested) in Little Snitch; do not change firewall/network-filter policy without user approval. Native local chat is working despite this Cloud status issue.
+- DSH SDK 0.2.2rc2 is installed/running/connected. Desktop Commander Remote process is detected as running, but its DCP adapter still reports `connected=false` and `listener_ready=false`; process presence is not OAuth/device authorization. Ubuntu Remote Desktop Commander device is Offline, so cross-device Mac↔Ubuntu acceptance is not yet possible.
+- GitHub `main`: MIT `LICENSE` was already present and byte-identical to the source branch (commit `255c7e3`). Published the separate DCP/DiGiPL trademark policy in `080474e` and linked it from README in `607e4a7`; remote `main` now points to `607e4a7`. These were isolated documentation-only commits from temporary worktrees; no feature-branch code was pushed.
+- Native app is currently running at `127.0.0.1:60776`; the managed Gemma model is running on its own loopback port. Owner visual acceptance remains pending. No mail was sent, no invitations/pairings were created, no production account credentials were changed, and no Windows/Ubuntu install or release was performed.
+- Next: (1) allow/verify the PHP outbound Cloud rule in Little Snitch with owner approval, then confirm native `/api/cloud/status` becomes connected; (2) visually test Build 123 Chat, Local AI, Q012 review/approval/resume, MCP and device UI; (3) reconnect Ubuntu and complete authorized cross-device pairing/resource sharing; (4) only then decide on isolated feature commits and CI.
+
+## 2026-11-28 — Session 008 / DC13 Build 121
+
+- Created a current safety snapshot at `/Volumes/Data/DiGiPL/Backups/DCP-DC13-Build121-snapshot-20261128` (187 MB; 5,450 source files; consistent SQLite backup integrity `ok`; prior DC12 backup preserved).
+- About now shows `DCP v1.0.1-beta.100 · Build 121`; beta.100 is intentionally pinned test-release tag/packageRevision 100. Cache key `1.0.1-beta.100.121`.
+- In-app AI receives `AI-AGENT-GUIDE.md` through ChatService; local models get compact brief, remote API providers get full guide. Added package-local `platform/AI-AGENT-GUIDE.md`, synced from root and included/validated in macOS/Linux/Windows package scripts and update delta tests. Unrelated external AIs do not receive it automatically.
+- Chat deletion: disposable live session+message deleted through API; zero rows remained. ChatSession contract verifies cascade to messages, memory, task inbox and protects active jobs.
+- Device invite modal offers one-time Cloud pairing code and SMTP email invite; invalid email safely returns HTTP 400. SMTP auth succeeds; no email sent and no pairing code/invitation created.
+- Reply: Compose/Reply no longer depend on AI provider discovery. Live Gemma draft test returned Arabic thanks/receipt; no email sent. Quality guard retries missing language/required points and avoids invented sender names.
+- Model comparison uses independent Provider A/B and live provider model lists; Ollama Model B source returns 3 models. Gemma 3 1B IT Q8_0 is first/recommended; Qwen remains alternative.
+- 152 translation keys across 9 locales; UI references covered and page title updates immediately on locale change.
+- @ menu includes DC/DSH plus local and Cloud devices with online/offline status; local device online requires a heartbeat within 120s. Task Inbox persists `target_agent`/`target_device_id`; queueing is not remote dispatch. Cloud account linked, zero Cloud devices; local Remote Agent Test is paired but offline since 2026-11-20.
+- Full platform tests, PHP lint, Node syntax, Linux/macOS shell syntax, Windows PowerShell AST, update-package delta tests and `git diff --check` PASS. Live API status HTTP 200; PHP 8.5.9; Gemma 3 1B configured; 3 providers/23 plugins.
+- No real email/invitation/pairing code/remote task, no commit/push/release/deploy.
+- Next: owner visually tests Build121 (invite, Reply, chat deletion, Model B, @ mentions, locale title), then Ubuntu 24.04 clean install and authorized Mac↔Ubuntu resource sharing.
+
+## 2026-11-28 — Session 007 / Build 119
+
+- Preserved the existing dirty worktree and created a targeted backup at `/Volumes/Data/DiGiPL/Backups/DCP-DC12-pre-acceptance-20261128`. No reset, staging, commit, push, release or deployment.
+- Mail: CID inline raster images render from MIME parts; remote HTTPS images stay blocked until explicit opt-in; native Compose/Reply open without waiting for AI provider discovery; Reply quotes plain-text MIME and preserves RFC threading; delete uses CSRF-protected IMAP UID MOVE to Trash with a safe fallback.
+- Diagnostics: “Who calls what?” flow cards now have responsive visible stage/title/health/arrow styling and a selectable detail panel. DCP and legacy modals close on backdrop click and Escape.
+- Added root `AI-AGENT-GUIDE.md` and linked it from README/AGENTS; it documents app screens, architecture, data flows, storage, MCP/API and AI permission/approval rules.
+- macOS wrapper build now actually ad-hoc signs and verifies the completed bundle. Build 119 x86_64; signature verification PASS.
+- `php platform/tests/run.php`: ALL PLATFORM TESTS PASSED, including new CID image, external image consent, IMAP UID MOVE, modal, flow-card and AI-independent Compose/Reply checks. PHP lint, Node syntax and `git diff --check` PASS.
+- Live Build 119: `/api/status` HTTP 200; PHP 8.5.9; llama.cpp Gemma 3 1B configured; 3 providers / 23 plugins. Floorplan HTTP 200: 23 nodes, 32 links, 4 workflows. DELETE without CSRF returns HTTP 409; no mailbox mutation.
+- Amr confirmed Cloud sign-in succeeds. Real mail send/delete and visual Mail/flow/modal acceptance remain owner tests.
+- Next: owner visually tests Mail images/Reply/Delete, Diagnostics flow and modal backdrop on Build 119; then Ubuntu 24.04 clean install and authorized Mac↔Ubuntu resource-sharing test.
+
+## 2026-11-28 — Session 006 / Build 117
+
+- Build 117 rebuilt and ad-hoc code signature verified; DCP service online on 127.0.0.1:60776.
+- Mail startup no longer opens IMAP; auto-poll only while Mail page active. IMAP/SMTP socket timeouts bounded.
+- `/api/status` is local-only and no longer probes Ollama; Overview reports llama.cpp/Gemma as primary.
+- Cloud heartbeat/auth calls bounded to 4s; Cloud login/register handlers wired; guest heartbeat reachable, account not linked.
+- DSH status/start no longer requires Node/npm; DSH Python SDK 0.2.2rc2 verified; browser-use plugins optional.
+- Desktop Commander overview now distinguishes running process from Cloud MCP OAuth session.
+- Gemma model discovery uses actual llama.cpp `/v1/models` path, with friendly UI label; direct live completion passed.
+- Tasks/Create Task/Task Inbox/Attach actions wired; Diagnostics flow map contains 4 workflows.
+- Full platform suite PASS; static button audit 59/59; in-app terminal smoke PASS.
+- Owner acceptance pending: Cloud login with own credentials, Gemma default chat, Mail HTML/Reply visual check, Tasks and flow graph visual check. No real Titan send, no production account login, no commit/push/deploy.
+- Cloud verification side effect: one temporary anonymous guest device was registered for heartbeat testing; it is unlinked and not visible in the user account. Cloud API exposes no anonymous revoke route; no credentials were attached.
+
+## DC10 continuation — 2026-11-27 (MemoryVault + UserData + Floorplan)
+
+- Canonical durable memory is `/Volumes/Data/ChatGPT/MemoryVault` only. Read `START.md`, `index.json`, `shared/standards/ENGINEERING-STANDARDS.md`, `projects/dcp/INDEX.md` and `projects/dcp/state.json` at the start of every session. Do not recreate `PROJECT-MEMORY` in the repository.
+- The historical `PROJECT-MEMORY` tree (127 files) was archived in the Vault at `projects/dcp/archive/source-PROJECT-MEMORY-2026-11-27/` with all per-file SHA-256 hashes verified. It has now been removed from this source repository after the new memory authority was indexed. Historical details remain available in the Vault archive.
+- User data now resides under `platform/UserData/<OS>/`; the active macOS profile is at `platform/UserData/macOS`. Old root `DCP-UserData` was copied and hash-verified (107 files) into `MemoryVault/projects/dcp/archive/legacy-DCP-UserData-2026-11-27/` and retained in the second backup before being removed from the source root. The previous `platform/data` and `platform/storage` were separately hash-verified (5 and 25 files) and moved into `platform/UserData/legacy-platform-root`; backup copies are at `/Volumes/Data/DiGiPL/Backups/DCP-DC10-SECOND-20261127-201516/legacy-platform-root/`.
+- UserData is ignored by Git, direct router requests to both `UserData` and `DCP-UserData` return HTTP 404 (including URL-encoded path tests), and Apache `.htaccess` also blocks the new directory. macOS/Windows launchers use the new profile with legacy fallback; Linux/macOS/Windows updater/build paths and full/delta package exclusions have been updated.
+- Live loopback smoke on `127.0.0.1:60776` using the new macOS UserData passed: home + `/api/status` healthy, Ollama visible, IMAP/SMTP encrypted settings decrypted with the new key (values never exposed), INBOX listing works, SQLite integrity passes with 11 sessions/36 messages/9 jobs. Service was stopped; no listener or DB handles remain.
+- Updater/package tests passed after migration: PHP lint; update manifest; Linux transaction; macOS updater (55 assertions); Windows C# updater tests; Windows PowerShell updater tests; delta package build; Linux tar extractor. Do not release/install or commit/push without an explicit user request.
+- Global skills downloaded and reviewed in the Vault: Anthropic Skills, Supabase Agent Skills, Speed Engineer and Floorplan. Source revisions and decisions are in `shared/skills/SOURCE-REGISTRY.md` and `shared/standards/ENGINEERING-STANDARDS.md`. Floorplan supply-chain test 9/9 passed.
+- Private DCP Floorplan under `MemoryVault/projects/dcp/floorplan/`: 201 source files assigned, 22 modules, 366 edges, 54 curated descriptions, 126 manually indexed API routes (106 legacy, 20 versioned/health), 3 unassigned code files. Dynamic PHP route parsing is partial; a signing-env-variable scanner false positive remains annotated. This is a map, not a complete security audit.
+- Not completed yet: hierarchical per-chat append-only memory/outline; deliberate SQLite cache tuning; app-wide skeleton loading; full mail reader modal/working AI chooser/end-to-end send verification; Previous Conversations clear/delete and hierarchy indicator; provider deletion; actual local model generation comparison and stopped Qwen port repair; installation assistant per-row action buttons; complete Floorplan descriptions (54/201); runtime desktop-wrapper visual verification. Continue against `MemoryVault/projects/dcp/state.json` and its next_action.
+
 ## DC72 acceptance blockers — keep open until verified
 
 1. Diagnose and correct Cloud API registration/heartbeat reachability; a public probe of /api/v1/signing-key returned HTTP 404, so do not mark Cloud connected until the actual anonymous-register and heartbeat routes succeed on Mac, Ubuntu and Windows.
@@ -17,7 +95,7 @@ This file is the durable resume point. Update status, evidence and next action a
 - Desktop Commander remains an optional plugin, not a Core dependency. DSH Agent is supported through the provider-neutral Agent Runtime. Team devices, local AI, cloud APIs and tools cooperate through a policy-governed task coordinator.
 - Architecture spec: `platform/docs/DCP-CORE-MCP-CLI-API-ARCHITECTURE.md`. Desktop Commander source-study log: `platform/docs/research/desktop-commander-reference-review.md`.
 - Official open-source reference clone target: `/Volumes/Data/DiGiPL/References/DesktopCommanderMCP`; never include this reference checkout in DCP packages or push to its upstream.
-- Source remains `/Volumes/Data/ChatGPT/DCP-Source`; installed release target is `/Volumes/Data/DiGiPL/DCP`. Previous incomplete install state was preserved at `/Volumes/Data/DiGiPL/DCP-Preinstall-State`.
+- Current source-of-truth checkout is `/Volumes/Data/DiGiPL/DCP/DCP-Source`; installed/release target remains `/Volumes/Data/DiGiPL/DCP`. Older path references below are historical checkpoints. Previous incomplete install state was preserved at `/Volumes/Data/DiGiPL/DCP-Preinstall-State`.
 
 ## Active constraints
 - Current machines in scope: Mac + Windows + Ubuntu 24.04. Preserve Linux/Kali package compatibility; Ubuntu is an explicit clean-install target.
@@ -78,14 +156,14 @@ This file is the durable resume point. Update status, evidence and next action a
 - Active task remains Q005; Q006 must not start until Q005 acceptance criteria pass.
 - Remote Desktop Commander connection recovered after intermittent persisted-session/fetch failure; device Amrs-Mac-Pro is online (app 0.3.4).
 - Host is Intel macOS 14.7.1, PHP 8.5.9 with required extensions. Disk has only 8.3 GiB free (99% used); do not compile or install large build dependencies locally.
-- StaticPHP v2.8.5 is pinned to commit 4318ef8fa32a02460ec1554746674a7bc42b49fa for CI validation; PHP 8.4.28 source SHA-256 is pinned in platform/dcp-env/manifests/php-runtime.json. v3 is alpha; v2 docs list PHP 8.4 as stable. No runtime binary has been built or adopted yet.
+- StaticPHP v2.8.5 is pinned to commit 4318ef8fa32a02460ec1554746674a7bc42b49fa for CI validation; PHP 8.4.28 source SHA-256 is pinned in dcp-env/manifests/php-runtime.json. v3 is alpha; v2 docs list PHP 8.4 as stable. No runtime binary has been built or adopted yet.
 - No application code changed during the initial DC03 memory initialization. Subsequent Q005 changes are recorded below. Existing dirty changes preserved; no commit/push/release/deployment.
 
 
 ## DC03 Q005 implementation checkpoint — 2026-11-23
 - Added `platform/tests/runtime-macos-installer.sh`; six tests pass, including rejecting a tampered or checksum-less managed PHP executable.
 - `platform/scripts/install-runtime-macos.sh` now checks compatible system PHP first, then verifies the managed executable SHA-256 and its private ini/config directory before running it. It refuses unknown CPU architectures and never modifies Homebrew, Apache or services.
-- `platform/wrappers/macos/main.m` checks curl, intl, mbstring, fileinfo, openssl, pdo_sqlite and sodium; it verifies the managed PHP SHA-256 and applies PHPRC only to the managed runtime. x86_64 and arm64 wrapper compilation passed.
+- `launchers/wrappers/macos/main.m` checks curl, intl, mbstring, fileinfo, openssl, pdo_sqlite and sodium; it verifies the managed PHP SHA-256 and applies PHPRC only to the managed runtime. x86_64 and arm64 wrapper compilation passed.
 - Added pinned build recipe and manifest: StaticPHP v2.8.5 commit `4318ef8fa32a02460ec1554746674a7bc42b49fa`, PHP 8.4.28 official source SHA-256, extension set and macOS minimum targets.
 - Added `.github/workflows/build-php-runtime-macos.yml` with native Intel/Apple Silicon runners, source checksum verification, extension/TLS/dylib/deployment-target/license checks and runtime artifacts. Added runtime artifact embedding and package verification to `.github/workflows/release-macos.yml`.
 - Added `.github/workflows/test-windows-package.yml` for clean Windows package build and data/secret exclusion checks. It has not run yet.
@@ -276,7 +354,7 @@ This file is the durable resume point. Update status, evidence and next action a
 ## DC04 — Native macOS package split (2026-11-24)
 - User approved replacing the macOS Universal build with two native deliverables: Intel x86_64 and Apple Silicon arm64. This removes the mandatory lipo/universal merge and prevents shipping the other architecture's PHP/llama runtime.
 - Commit pushed: 8b5bf08 (refactor(macos): publish native Intel and Apple Silicon packages).
-- platform/wrappers/build-macos.sh now compiles exactly one native Cocoa/WebKit binary, selected by DCP_MACOS_ARCH (defaulting to runner uname -m). No lipo merge is performed.
+- launchers/wrappers/build-macos.sh now compiles exactly one native Cocoa/WebKit binary, selected by DCP_MACOS_ARCH (defaulting to runner uname -m). No lipo merge is performed.
 - build-macos-generic.sh now supports x86_64 (SSE4.2, runtime folder macos-x64-sse42) and arm64 (Metal enabled, runtime folder macos-arm64) using architecture-matched pinned static OpenSSL.
 - Added .github/workflows/build-llama-macos-arm64.yml to build/test ARM64 llama.cpp on native Apple Silicon with static OpenSSL 3.5.4. Existing Intel native builder remains separate.
 - Reworked clean package and release workflows into native architecture matrix jobs. Each package includes only its matching PHP and llama.cpp runtime. Release upload is aggregated once after both package artifacts are available.
@@ -381,7 +459,7 @@ This file is the durable resume point. Update status, evidence and next action a
 - Next engineering work: audit current update flow on all OSes, add a cross-platform package revision mechanism (same user-facing alpha.9 version, increment package/build revision), ensure update metadata and updater compare both version and revision, add safe rollback and preserve DB/master keys, then build/test the corrected Linux and other platform artifacts. Do not stage or commit unrelated dirty project-memory files.
 
 ## DC12 cross-platform updater audit — 2026-11-24
-- Confirmed Windows app has a background release updater in `platform/wrappers/windows/Program.cs`; it currently compares only semantic versions through `IsNewerRelease`, so it will skip a same-version alpha.9 repackaging. Windows delta manifests are generated in `platform/scripts/build-windows.ps1`; `platform/scripts/update-windows.ps1` validates SHA-256/size, protects user data paths, stages changes and rolls back file-level failures.
+- Confirmed Windows app has a background release updater in `launchers/wrappers/windows/Program.cs`; it currently compares only semantic versions through `IsNewerRelease`, so it will skip a same-version alpha.9 repackaging. Windows delta manifests are generated in `platform/scripts/build-windows.ps1`; `platform/scripts/update-windows.ps1` validates SHA-256/size, protects user data paths, stages changes and rolls back file-level failures.
 - Confirmed `GitUpdateService.php` is only a Git fast-forward updater for a development checkout on branch `main`; it returns `supported=false` when packaged `.git` is absent. It is not a packaged Linux/macOS updater. No packaged Linux/macOS updater entry point was found in the inspected source paths.
 - Added `platform/docs/proposals/Cross-Platform-Auto-Update.md` defining same-visible-version packageRevision, manifest contract, base-revision-aware deltas, staged update/rollback and platform adapters.
 - Do not claim cross-platform auto-update is implemented. Next: implement/test packageRevision in metadata and Windows updater, then build Linux/macOS update helpers and CI tests before any alpha.9 asset replacement.
@@ -422,18 +500,18 @@ This file is the durable resume point. Update status, evidence and next action a
 
 ## DC15 — Alpha 10 macOS metadata fix and Kali compatibility CI (2026-11-24 17:34 EET)
 - User asked to apply the CI fix and continue Alpha 10. Branch `feature/alpha10-package-revision`; latest pushed commit `46a0753335e50c4882534bcc8300ce11fe541c14`.
-- `platform/wrappers/build-macos.sh` now reads version, build and packageRevision from `platform/version.json` and writes `CFBundleShortVersionString`, `CFBundleVersion`, and integer `DCPPackageRevision` to `DCP.app/Contents/Info.plist` before signing. `.github/workflows/test-macos-package.yml` asserts bundle/manifest parity. This removes the original failure `Print: Entry, ":DCPPackageRevision", Does Not Exist` by making the native build script responsible for the metadata.
+- `launchers/wrappers/build-macos.sh` now reads version, build and packageRevision from `platform/version.json` and writes `CFBundleShortVersionString`, `CFBundleVersion`, and integer `DCPPackageRevision` to `DCP.app/Contents/Info.plist` before signing. `.github/workflows/test-macos-package.yml` asserts bundle/manifest parity. This removes the original failure `Print: Entry, ":DCPPackageRevision", Does Not Exist` by making the native build script responsible for the metadata.
 - Added `.github/workflows/test-linux-distros.yml`: Ubuntu 24.04 builds a portable package; Kali Rolling installs runtime libraries, verifies package dependencies and PHP extensions, then runs `linux-package-smoke.sh` to check HTTP root and `/api/status`.
-- Kali first attempt `45426144391` failed at `test -x platform/dist/linux/DCP`: GitHub artifact directory transport did not preserve executable mode bits. The workflow now tars the package before upload and extracts it on Kali to preserve permissions (`46a0753`).
+- Kali first attempt `45426144391` failed at `test -x dist/linux/DCP`: GitHub artifact directory transport did not preserve executable mode bits. The workflow now tars the package before upload and extracts it on Kali to preserve permissions (`46a0753`).
 - `45426353230` Windows build on `46a0753`: success. `45426353842` Cloud PHP: success. `45426353224` Linux distro workflow: Ubuntu package build at archive upload; Kali job pending. `45425681044` macOS clean-package workflow on `d1e6f1a`: Intel PHP and Intel llama native build in progress; Apple Silicon jobs queued.
-- Local validation: `php platform/tests/run.php` — ALL PLATFORM TESTS PASSED; all platform PHP lint passed; `zsh -n platform/wrappers/build-macos.sh`, `bash -n` Linux builder/smoke test, JSON/YAML parsing and `git diff --check` passed.
+- Local validation: `php platform/tests/run.php` — ALL PLATFORM TESTS PASSED; all platform PHP lint passed; `zsh -n launchers/wrappers/build-macos.sh`, `bash -n` Linux builder/smoke test, JSON/YAML parsing and `git diff --check` passed.
 - No release created, no Alpha 9 assets/tag changed, no target-device installation performed. Q005 remains partial.
 - Next: verify Kali HTTP smoke and macOS Intel/Apple Silicon packages; then implement Linux/macOS packaged updater + delta/full fallback, complete Windows full fallback, signed manifest/attestation and end-to-end upgrade/rollback/data-preservation.
 
 
 ## DC05 — Kali artifact path correction (2026-11-24T18:08:00+02:00)
 - Inspected Kali failure logs for run `45426353224`: Ubuntu build, archive creation, upload and Kali artifact download all succeeded. Failure occurred because `${{ runner.temp }}` resolved to `/home/runner/work/_temp`, which was not the mounted workspace path visible inside the Kali job container; the tar archive was downloaded successfully but the extraction step looked in the wrong filesystem path.
-- Fixed `.github/workflows/test-linux-distros.yml` to download into workspace-relative `dcp-linux-artifact`, assert the archive exists, then extract into `platform/dist/linux`. Commit `7a70284` pushed to `feature/alpha10-package-revision`. YAML parse and `git diff --check` passed.
+- Fixed `.github/workflows/test-linux-distros.yml` to download into workspace-relative `dcp-linux-artifact`, assert the archive exists, then extract into `dist/linux`. Commit `7a70284` pushed to `feature/alpha10-package-revision`. YAML parse and `git diff --check` passed.
 - New Linux distro run `45431191589`: Ubuntu 24.04 package build, tar archive and artifact upload all passed. Kali job `138577144451` was installing runtime dependencies at 18:08 EET; artifact download/extract, dependency verification and HTTP/API smoke were still pending. Do not claim Kali green until job concludes.
 - macOS clean-package run `45425681044`: Intel native package passed; Intel/Apple Silicon PHP runtime and llama artifacts all passed; Apple Silicon native package job `138569576535` remains queued.
 - Previous `46a0753` Windows build and Cloud PHP runs passed. Latest `7a70284` Windows run `45431191605` and Cloud PHP run `45431191791` were still in progress (Cloud PHP lint passed).
@@ -554,7 +632,7 @@ This file is the durable resume point. Update status, evidence and next action a
 - Main checkpoints: Alpha 10 approved source/tag at `db054a2`; Q006 llama discovery fix `7df3acc`; Qwen3 0.6B low-memory llama.cpp profile and UI button `1acefaa`; Q007 cloud endpoint hardening `e194324`. Main currently points to `e194324d116f9b5dea45b15cc5f9ef43b5140b13`.
 - Alpha 10 signed release workflow `45495393689`: Windows package PASS, Linux package PASS, macOS Intel llama PASS, macOS Apple Silicon llama PASS, macOS Intel PHP PASS; macOS Apple Silicon PHP is still in progress. No release assets published yet.
 - Q006 Mac: Ollama reused without restart; DiGEMA-3B/4B/7B discovered; direct DiGEMA-4B inference returned `DCP_LOCALAI_OK`. DCP ChatService returned a response but failed the exact-output probe; do not claim semantic chat acceptance.
-- Q006 Ubuntu: installed managed Linux x64 llama.cpp runtime under `platform/dcp-env/engines/llama.cpp/linux-x64`; version `1.0.0-dev (build 12681, commit d141011c2)`; ldd shows no missing dependencies. Hardware detection reports 7.7 GB RAM and recommends Qwen3 0.6B. A disposable start smoke using official Qwen3 0.6B Q8 model was stopped because the Hugging Face download was too slow; only the temporary fixture and partial model cache were removed. Managed llama.cpp runtime remains installed; no app user data, SQLite or master.key was touched.
+- Q006 Ubuntu: installed managed Linux x64 llama.cpp runtime under `dcp-env/engines/llama.cpp/linux-x64`; version `1.0.0-dev (build 12681, commit d141011c2)`; ldd shows no missing dependencies. Hardware detection reports 7.7 GB RAM and recommends Qwen3 0.6B. A disposable start smoke using official Qwen3 0.6B Q8 model was stopped because the Hugging Face download was too slow; only the temporary fixture and partial model cache were removed. Managed llama.cpp runtime remains installed; no app user data, SQLite or master.key was touched.
 - Q006 code adds the Qwen3 0.6B Q4_K_M profile from public `mradermacher/Qwen3-0.6B-GGUF`, and the model card now offers Run with llama.cpp for 0.6B. Local platform suite and JS syntax checks pass. GitHub main CI on `1acefaa`: Cloud, Windows, Linux distro and Linux build PASS.
 - Q007 hardening commit `e194324`: APP_KEY must be >=32 printable non-placeholder characters (the existing Hostinger key is 46 printable chars); rate limits added to device list, pairing decision and paired-device list; device revoke transaction revokes all pairings and expires pending pairing/connection requests; pair-scope, pairing and signal-poll paths reject revoked endpoints. Added 13 cloud-contract checks and wired them into test-cloud workflow.
 - Q007 validation: PHP lint, all 13 cloud-contract checks, full platform suite, YAML parse and CLI valid/invalid APP_KEY guard checks PASS. GitHub Cloud CI `45498076165` PASS. Changes are not deployed to Hostinger; first verify the production APP_KEY format/length without printing its value, then deploy and run live health/pairing E2E.
@@ -759,7 +837,7 @@ Preserve static VM IPs: Ubuntu 192.168.8.88, Windows 192.168.8.99. Stable /Volum
 ## DC72 active queue  OS-level engines, chat layout, Windows startup and VM cleanup
 
 ### Completed
-- [x] Remove engine runtime/source bundles from DCP app tree; installers live under platform/installers/engines.
+- [x] Remove engine runtime/source bundles from DCP app tree; installers live under Installers/engines.
 - [x] Detect and persist OS-level Ollama/llama.cpp paths; use native model stores and optional GGUF import.
 - [x] Add Ollama start/stop and safe llama.cpp stop.
 - [x] Add Desktop Commander install/start/stop; DSH detection and macOS launch/quit with explicit Windows/Linux unsupported state.
@@ -889,3 +967,132 @@ Preserve static VM IPs Ubuntu 192.168.8.88 and Windows 192.168.8.99. Never stage
 - [ ] Cloud relay remains `relay=false`, `transport=signaling-only`. Presence/heartbeat works; relay transport and remote task dispatch are not yet implemented.
 - [ ] macOS visual acceptance intentionally not performed; the user requested VM testing.
 - [ ] Final source commits/push and clean branch verification.
+
+
+## DC76 — Manual installer reset and beta.100 VM handoff — 2026-11-26
+
+### Source changes
+- [x] Replaced hidden agent installation with a user-driven assistant: open OS terminal, copy one command, run it, verify OS state, then advance. No installer command is executed by DCP.
+- [x] Split Node.js, npm verification, Desktop Commander package, DSH package, Desktop Commander Remote start, OAuth browser approval, DSH Web start and browser confirmation into separate steps.
+- [x] Added Desktop Commander OAuth session verification using its persisted `~/.desktop-commander-device/device.json` presence without reading or exposing credentials.
+- [x] Added a native macOS Node.js 24.22.3 installer using official nodejs.org Darwin archives and SHA-256 manifest verification. Linux and Windows retain their OS-specific external-source installers.
+- [x] Ollama and llama.cpp remain manual external-source installs; DCP only opens the terminal, provides the command and verifies the installed binary.
+- [x] Qwen3 0.6B is not auto-selected or registered. Manual GGUF download targets `Downloads/DiGiPL/Models/llama.cpp/Qwen3-0.6B-Q4_K_M.gguf` from TensorBlock's Qwen GGUF repository. Existing caches are preserved and are not treated as a completed download.
+- [x] Fixed chat provider startup race: local providers are not selected until engine discovery completes; offline llama.cpp providers are filtered.
+- [x] Normalized Cloud `capability_matrix` objects/arrays before rendering, preventing `.map is not a function` on Mac.
+- [x] Beta test update pin is enforced by Linux, macOS and Windows update clients using `platform/version.json`; automatic GitHub updates are disabled for beta builds.
+- [x] Version advanced to `1.0.1-beta.100`, package revision 100.
+
+### VM reset and deployment
+- [x] Ubuntu: removed system Node.js and Ollama executable/service; removed only the Qwen3 0.6B Ollama manifest (model blobs preserved); cleared stale engine-path state; no Node/Ollama/llama.cpp/DC/DSH binaries or processes remain.
+- [x] Ubuntu DCP source deployed and app restarted. Bootstrap passed and `/api/cloud/status` returned `connected=true`; database and master key preserved. The old update watcher was stopped so it cannot act on pre-beta code.
+- [x] Windows: removed Node.js runtime and DC/DSH processes/packages; no Node/npm/Ollama/llama.cpp/DC/DSH commands or agent processes remain. Removed stale engine-path state.
+- [x] Windows DCP source and native wrapper deployed. Rebuilt `DCP.exe`/`DCP.dll` with .NET 10 SDK and beta.100 metadata; remote binary hashes match the local publish output. Windows PHP TLS check against `https://dcp.amradel.com/api/v1/health` returned HTTP 200 using the bundled CA file with peer and hostname verification enabled.
+- [x] Windows DCP database, master key and all 4 existing model-cache files preserved. Provider table is empty; no Qwen model registration remains.
+- [x] Windows app intentionally left closed after deployment so it can be reopened in the existing `amradeldotcom` desktop session rather than accidentally creating a new DCP identity under the SSH admin account.
+
+### Verification and remaining acceptance
+- [x] Local AI UI contract suite: all checks passed.
+- [x] Full platform test suite: exit code 0.
+- [x] PHP syntax, JavaScript syntax, macOS/Linux installer shell syntax, plist lint and `git diff --check` passed before final test cleanup warning suppression.
+- [ ] User visual acceptance on Windows after opening the deployed DCP app; confirm Cloud Online and no update prompt.
+- [ ] User-driven manual installation of Node/DC/DSH and Ollama/llama.cpp on both VMs.
+- [ ] End-to-end OAuth browser approval and DSH browser confirmation.
+- [ ] GitHub commit/push only after user accepts the VM tests.
+
+
+## DC77 — External service integration contracts and cross-device acceptance — 2026-11-27
+
+- [x] Added mandatory service integration catalog covering official installation, API/protocol, authentication, data, lifecycle, health, security, and acceptance tests.
+- [x] Added protected baseline ledger distinguishing source-tested, user-tested, and cross-device-unverified features.
+- [x] Added mandatory task checklist/change-control gate; each task must compare affected features against protected baseline before/after changes.
+- [x] Uninstalled Ubuntu experiment packages/runtimes (Node/npm, global DC/DSH packages, Ollama runtime/service, llama.app Linux CLI) while preserving model stores, DSH/DC identity data, and DCP user database/key.
+- [ ] Correct DSH service/authorization health states and split DC/DSH workflows.
+- [ ] Integrate DC through its official Remote MCP + OAuth client; prove Ubuntu-to-Windows Desktop file operation.
+- [ ] Integrate DSH through its official Python SDK/stdio JSON-RPC, approvals and session events; prove local and remote Windows tasks.
+- [ ] Update LocalAIService for the official unified `llama` binary and built-in server UI/API.
+- [ ] Deploy beta to the actual Windows install root and verify About/version from the running app; current installed Windows remains v1.0.0.
+- [ ] Run cross-device tests and regression suite before any commit/push.
+
+## Session 002 — Mac UI and MVC/API follow-up (2026-11-27)
+- [x] Remove duplicate local llama.cpp providers by endpoint/model identity; remap chat/session job references; protect uniqueness.
+- [x] DSH Node prerequisite reads shared system Node status independently of Desktop Commander.
+- [x] Route <=4B local models through the direct chat path; bound Ollama generation and preserve 8192 context.
+- [x] Mail inbox-first redesign, four modal workflows, pairing URL in Settings, IMAP folder/message state and per-message AI summary.
+- [x] Shared modal window controls/footer dock; dark toast; terminal check action; compact status badges.
+- [x] Previous Conversations modal, per-chat delete and Clear All with active-job protection.
+- [x] Versioned MVC/API slices: health, chats, providers, settings, mail, system node.
+- [x] Full platform suite PASS; isolated DCP Worker/Ollama and versioned API E2E PASS.
+- [ ] Owner visually verifies installed macOS UI; then continue Ubuntu/Windows.
+- [ ] Finish remaining local legacy API routes and Cloud MVC/API migration.
+- [ ] Implement ADR-0002 file-backed hierarchical per-chat memory; current state is design only.
+
+## DC10 closeout checkpoint — 2026-11-27
+
+- Active macOS database was opened from `platform/UserData/macOS`; integrity passed (11 sessions, 36 messages, 9 jobs). Chat-history query was measured before/after: before a full scan + temporary sort; after, it uses `idx_chat_sessions_updated_id(updated_at DESC,id)` with no temporary sort. A pre-index DB snapshot is in the second backup.
+- `chat-session-api-contract.php` passed for list, delete, clear-all and active-job protection. UI buttons and hierarchy marker remain unverified; backend support alone does not prove the UI events are fixed.
+- SQLite cache tuning remains pending: current cache_size=2000 pages, mmap_size=0. No tuning was applied without a representative benchmark.
+- Final Floorplan: 206 code files, 22 modules, 381 edges, 54 curated descriptions, 126 manually indexed legacy/versioned API routes, 3 unassigned code files. Map is under the MemoryVault; dynamic PHP route discovery is incomplete and the single signing-env-variable High alert was reviewed as a false positive (no private key embedded). This is not a security audit.
+- Final source checks: GitHub Actions YAML 7/7 parsed; PHP/Bash/PowerShell syntax checks passed; update-manifest, Linux update transaction, macOS updater (55 assertions), Windows C# updater contract, Windows PowerShell updater, delta package build, Linux tar extractor and Floorplan supply-chain (9/9) passed.
+- Live local smoke (loopback only) verified the new UserData, API status/readiness, Ollama discovery, encrypted IMAP/SMTP setting read, INBOX folders, and 404 for direct/encoded UserData paths. Local server was stopped; no port or DB handles remain.
+- Cache tuning, per-chat hierarchical memory implementation, skeleton loading, Mail message reader/model picker/verified send, UI event wiring for history/provider deletion, installer per-row action controls, voice/identity work and actual model benchmarking remain open. See `MemoryVault/projects/dcp/state.json` for the full acceptance backlog.
+
+## DC11 checkpoint — 2026-11-27 (continued)
+
+- Completed and verified the hierarchical conversation-memory vertical slice: JSONL transcript, per-chat locking/fsync, message-ID integrity, SQLite compatibility backfill, `index.json`, `outline.json`, chapter summaries, bounded reads, crash-tail recovery, and symlink/path containment.
+- Added read-back verification endpoint `GET /api/v1/chats/{id}/memory/verify`; tests prove both clean read-back and detection of corrupt/unindexed transcript bytes.
+- Full platform suite passed on canonical source and synchronized DiGiPL test copy (exit 0); PHP lint 86 files/0 errors; JS syntax and `git diff --check` passed.
+- DCP Core MCP and REA now initialize and list tools through Claude Desktop. DCP Core lists 43 tools (full `dcp_terminal_execute`, no `dcp_run_safe_terminal`); REA 6.10.1 lists 263 tools. Claude logs confirm both servers started/connected; DCP Core keepalive pings were acknowledged.
+- Test app is `/Volumes/Data/DiGiPL/DCP/DCP-Source/DCP.app` (package revision 2/build 11). Legacy stable bundle and matching platform/UserData are preserved under `Legacy-Stable-1.0.0`; archive is checksum-verified. See `OPEN-THIS-DCP.md`.
+- Remaining owner tests: launch the synchronized app and verify visible UI; confirm Claude Settings → Developer list; verify diagnostics/floorplan and remaining mail workflows. Production Titan settings remain unchanged; no email sent. No commit/push/release/deploy.
+
+- Final native bundle correction: both canonical and DiGiPL macOS bundles rebuilt from the current manifest as `1.0.1-beta.100` / build `101` / package revision `100`; `codesign --verify --deep --strict` passed. The older `1.0.0` bundle is retained only under `Legacy-Stable-1.0.0`.
+
+## DC11 continuation — 2026-11-28
+
+- [x] Added external Gemma 3 1B IT Q8_0 discovery from `/Volumes/Data/DiGiPL/DCP-Models`; validates GGUF v3 header/tensor metadata, rejects symlinks, uses the original file directly with llama.cpp `-m`, and never imports/copies the model.
+- [x] Local AI status reports the external file, Q8_0 quantization, size and source location. Gemma generation is bounded to 512 tokens; context remains 8192.
+- [x] Preserved canonical llama.cpp provider identity/delete behavior; no actual provider record was changed in this session.
+- [x] Expanded IMAP mock coverage: LOGIN, LIST, SELECT, UID SEARCH, header fetch and on-demand full `BODY.PEEK[]` retrieval without marking the message read.
+- [x] SMTP/IMAP diagnostics now negotiate protocol-specific STARTTLS and verify the TLS handshake/certificate; plain TCP is reported as warning. Diagnostics never send credentials or fetch mailbox content.
+- [x] Completed Diagnostics Floorplan workflows: 23 nodes, 32 connections and 4 workflows are rendered; AI questions receive bounded flow context and workflow source ranking.
+- [x] Cleared the manually reviewed signing-script false positive from the mini-map high-severity count and retained the review evidence.
+- [x] `php platform/tests/run.php`: ALL PLATFORM TESTS PASSED (exit 0, 37.48s). Targeted Gemma, Local AI UI, DC11 diagnostics, PHP lint, JS syntax and `git diff --check` passed.
+- Model evidence: 1,069,306,368 bytes; SHA-256 `cf7574b5138aefb54e9a70c28144a70dcbebdbb69fc0a9558f9eb3502d4ef51f`; GGUF v3, 340 tensors, 38 metadata entries.
+- [ ] Runtime owner gate: current UserData engine-path registry contains Ollama only and no usable llama/llama-server executable is discoverable. Install/repair llama.cpp manually through DCP Installation Assistant; do not auto-install.
+- [ ] After installation, owner reviews the existing Qwen server on port 19123 (left running and untouched), then launches Gemma and verifies `/v1/models` plus a short chat completion.
+- [ ] Owner visually verifies Diagnostics Floorplan and mail UI; real Titan IMAP/SMTP authentication or send test requires explicit owner authorization.
+- No production mail action, provider mutation, UserData migration, backup, commit, push, release or deployment was performed.
+- Session evidence: `/Volumes/Data/ChatGPT/MemoryVault/projects/dcp/sessions/session-004/checkpoint.json` and `final-platform-tests.log`.
+
+## DC11 owner acceptance fixes — 2026-11-28 (TASK-010)
+
+- [x] Mail layout now fills the page height; message reader has a full-height scrollable body.
+- [x] HTML MIME is preserved, sanitized and displayed in a sandboxed iframe; reply pre-fills recipient/subject and includes validated In-Reply-To/References headers.
+- [x] Removed obsolete external `llama.cpp · Active model` provider record only. Qwen server on 19123 remains running. External servers are no longer auto-registered after deletion.
+- [x] DSH app-bundled package/process/listener detected (HTTP 200); DC package found in existing npm npx cache, process and OAuth session detected. No reinstall was performed.
+- [x] GGUF uploads now allow 20G with 21G post size across macOS/Linux/Windows. Existing-file linking avoids copies. Gemma is auto-detected and linked from the original DCP-Models path; redundant copy removed after SHA equality check.
+- [x] Floorplan JSON now served by `/api/v1/diagnostics/floorplan/map`; live endpoint HTTP 200, 23 nodes, 32 links, four workflows.
+- [x] Mixed-script automatic direction applied globally to input, textarea and contenteditable controls; email/URL/password/number fields remain LTR.
+- [x] Clear All HTTP E2E tested against a disposable profile (12 sessions -> 0); real user database remains at 12 sessions.
+- [x] Moved developer Floorplan tool to `platform/tools/floorplan`; archived root `DCP-UserData` intact under `platform/UserData/legacy-root-DCP-UserData`; removed root `.DS_Store`.
+- [x] Gemma Q8 live at `127.0.0.1:54824/v1`, model `gemma3:1b`; Arabic completion and `/v1/models` PASS. Qwen 19123 untouched.
+- [x] DCP.app bundle rebuilt/signed at build 104; PHP server on 60776 uses 20G/21G upload limits.
+- [x] `php platform/tests/run.php`: ALL PLATFORM TESTS PASSED, exit 0, 20.13 seconds. `git diff --check`, PHP lint, JS syntax and JSON validation passed.
+- [ ] Owner visually reviews Mail, HTML, Reply and Floorplan in DCP.app after refresh. DSH Python SDK/plugins remain a separate optional DCP integration install; real mail authentication/send requires owner authorization.
+- No original chat history, original GGUF, Qwen, DSH or DC process was deleted/stopped. No commit, push, release or deployment.
+- MemoryVault evidence: `projects/dcp/sessions/session-005/checkpoint.json` and `final-platform-tests.log`.
+
+
+## 2026-12-01 — Ubuntu follow-up / DCP connectivity recovery
+
+- Mac Remote Desktop Commander tool device `Amrs-Mac-Pro` is Online; its remote Node process is alive and has an established HTTPS connection. No active interactive DC terminal sessions were present at inspection. Ubuntu Remote Desktop Commander device `amr-ubuntu24` is Offline (last seen 115 hours ago), so direct DC device execution and visual acceptance on Ubuntu are blocked until its agent is brought Online.
+- Restarted the source-checkout DCP.app on Mac; `127.0.0.1:60776/api/status` returns HTTP 200. DCP Cloud heartbeat is `connected=true`, account `dcp@amradel.com` linked. Cloud reports paired Ubuntu device offline (last seen 2026-12-01 20:34:45); presence grant exists, signaling scope is not granted.
+- Verified DCP Mac Terminal end-to-end through its API: start interactive shell, write `echo DCP_MAC_TERMINAL_OK`, read output, stop session. All steps passed. Verified browser-open API returns the canonical DCP URL and `ok=true`.
+- Verified DCP Mac Local AI lifecycle: provider record existed while llama-server was stopped; starting `gemma3:1b` through `/api/local-ai/llama/start` launched managed llama-server on loopback port 58885 and updated the provider URL. A subsequent DCP Chat job completed and returned `OK.`. Do not interpret a stored provider record as an active engine; check `engines.llama_cpp.online`.
+- Ubuntu platform source files were updated over the existing authorized SSH path with timestamped backups: `ManualInstallAssistantService.php`, `LocalAIService.php`, `app.js`, `app.css`, Linux build script, and regression contract. Added the missing `platform/bin/terminal-session-daemon.php` to the installed Ubuntu tree. Ubuntu Terminal API E2E passed: start, write `echo DCP_TERMINAL_OK`, read, stop. Gemma Q8 discovery reports `downloaded=true` for the existing 1.07GB file under `Models/Linux/gguf/custom`; DCP Chat returned `تم`. Firefox launch was tested from the Ubuntu graphical session and the browser API returned the DCP URL. Visual overflow acceptance remains pending because Ubuntu DC device is Offline.
+- Added Linux package inclusion of `platform/bin` and Ubuntu UI width-containment CSS; source contracts `ubuntu-regression-contract.php`, `gemma-gguf-contract.php`, `local-ai-ui-contract.php` and `cloud-contract.php` pass locally. Full `php platform/tests/run.php` suite rerun after today’s edits and passed (exit 0; 11.84 seconds); `git diff --check` passed.
+- Cloud candidate deployment was rolled back immediately after HTTP 503. The previous production `index.php` was restored from `index.php.backup-20261201`; live `/api/v1/health` returned HTTP 200 with database/schema healthy. The unused temporary `DCP_PAIRING_PIN_SECRET` line was removed from private `.env` after making a rollback copy; `APP_KEY` was not changed. No PIN rotation/session lifetime update is active in production. Q007 remains gated by explicit owner approval for safe APP_KEY rotation.
+- Desktop Commander Remote process is running and its existing device session can successfully call `who_am_i` through `/api/desktop-commander/usage` (81% remaining estimate). DCP's separate agent status still correctly reports `connected=false`/`authenticated=false`; do not equate process presence or usage lookup with a fully authorized DCP MCP task adapter. Q010/Q015 remain open.
+- No commit, push, tag, release or feature-branch deployment was made. Source worktree remains dirty by design.
+- Next: (1) owner brings Ubuntu Desktop Commander device Online; (2) visually hard-refresh Ubuntu and inspect Chat overflow, browser open, Terminal and Gemma card; (3) complete DC OAuth/task adapter and signed cross-device dispatch only after target is Online and permission grant is explicit; (4) keep Q007 production APP_KEY rotation and Cloud MCP signing-seed migration gated by owner approval.

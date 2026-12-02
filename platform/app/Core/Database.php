@@ -8,6 +8,7 @@ final class Database {
  }
  public static function migrate(PDO $db):void {
   $db->exec("CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY,value TEXT NOT NULL,updated_at TEXT NOT NULL)");
+  $db->exec("CREATE TABLE IF NOT EXISTS api_usage_monthly (month TEXT NOT NULL,service TEXT NOT NULL,request_count INTEGER NOT NULL DEFAULT 0,updated_at TEXT NOT NULL,PRIMARY KEY(month,service))");
   $db->exec("CREATE TABLE IF NOT EXISTS providers (id TEXT PRIMARY KEY,name TEXT NOT NULL,driver TEXT NOT NULL,base_url TEXT NOT NULL,model TEXT NOT NULL,api_key_enc TEXT NOT NULL DEFAULT '',enabled INTEGER NOT NULL DEFAULT 1,created_at TEXT NOT NULL,updated_at TEXT NOT NULL)");
   $db->exec("CREATE TABLE IF NOT EXISTS translations (locale TEXT NOT NULL,key TEXT NOT NULL,value TEXT NOT NULL,updated_at TEXT NOT NULL,PRIMARY KEY(locale,key))");
   $db->exec("CREATE TABLE IF NOT EXISTS tasks (id TEXT PRIMARY KEY,title TEXT NOT NULL,description TEXT NOT NULL DEFAULT '',status TEXT NOT NULL DEFAULT 'queued',payload TEXT NOT NULL DEFAULT '{}',result TEXT NOT NULL DEFAULT '',created_at TEXT NOT NULL,updated_at TEXT NOT NULL)");
@@ -18,10 +19,23 @@ final class Database {
   $db->exec("CREATE TABLE IF NOT EXISTS audit_log (id INTEGER PRIMARY KEY AUTOINCREMENT,event TEXT NOT NULL,details TEXT NOT NULL,created_at TEXT NOT NULL)");
   $db->exec("CREATE TABLE IF NOT EXISTS notifications (id TEXT PRIMARY KEY,title TEXT NOT NULL,body TEXT NOT NULL DEFAULT '',kind TEXT NOT NULL DEFAULT 'info',entity_id TEXT NOT NULL DEFAULT '',read_at TEXT,created_at TEXT NOT NULL)");
   $db->exec("CREATE TABLE IF NOT EXISTS chat_sessions (id TEXT PRIMARY KEY,title TEXT NOT NULL,provider_id TEXT NOT NULL,created_at TEXT NOT NULL,updated_at TEXT NOT NULL)");
+  $db->exec("CREATE INDEX IF NOT EXISTS idx_chat_sessions_updated_id ON chat_sessions(updated_at DESC,id)");
   $db->exec("CREATE TABLE IF NOT EXISTS chat_messages (id INTEGER PRIMARY KEY AUTOINCREMENT,session_id TEXT NOT NULL,role TEXT NOT NULL,content TEXT NOT NULL,created_at TEXT NOT NULL,FOREIGN KEY(session_id) REFERENCES chat_sessions(id) ON DELETE CASCADE)");
   $db->exec("CREATE INDEX IF NOT EXISTS idx_chat_messages_session ON chat_messages(session_id,id)");
+  $db->exec("CREATE TABLE IF NOT EXISTS chat_memory_conversations (session_id TEXT PRIMARY KEY,message_count INTEGER NOT NULL DEFAULT 0,last_sequence INTEGER NOT NULL DEFAULT 0,byte_offset INTEGER NOT NULL DEFAULT 0,transcript_hash TEXT NOT NULL,updated_at TEXT NOT NULL,FOREIGN KEY(session_id) REFERENCES chat_sessions(id) ON DELETE CASCADE)");
+  $db->exec("CREATE TABLE IF NOT EXISTS chat_memory_events (session_id TEXT NOT NULL,message_id TEXT NOT NULL,sequence_no INTEGER NOT NULL,byte_offset INTEGER NOT NULL,byte_length INTEGER NOT NULL,content_hash TEXT NOT NULL,created_at TEXT NOT NULL,PRIMARY KEY(session_id,message_id),UNIQUE(session_id,sequence_no),FOREIGN KEY(session_id) REFERENCES chat_sessions(id) ON DELETE CASCADE)");
+  $db->exec("CREATE INDEX IF NOT EXISTS idx_chat_memory_events_sequence ON chat_memory_events(session_id,sequence_no)");
+  $db->exec("CREATE INDEX IF NOT EXISTS idx_chat_memory_events_message_id ON chat_memory_events(message_id)");
+  try {
+   $ftsExists=(bool)$db->query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='chat_messages_fts'")->fetchColumn();
+   $db->exec("CREATE VIRTUAL TABLE IF NOT EXISTS chat_messages_fts USING fts5(content,content='chat_messages',content_rowid='id',tokenize='unicode61')");
+   $db->exec("CREATE TRIGGER IF NOT EXISTS chat_messages_fts_ai AFTER INSERT ON chat_messages BEGIN INSERT INTO chat_messages_fts(rowid,content) VALUES(new.id,new.content); END");
+   $db->exec("CREATE TRIGGER IF NOT EXISTS chat_messages_fts_ad AFTER DELETE ON chat_messages BEGIN INSERT INTO chat_messages_fts(chat_messages_fts,rowid,content) VALUES('delete',old.id,old.content); END");
+   $db->exec("CREATE TRIGGER IF NOT EXISTS chat_messages_fts_au AFTER UPDATE OF content ON chat_messages BEGIN INSERT INTO chat_messages_fts(chat_messages_fts,rowid,content) VALUES('delete',old.id,old.content); INSERT INTO chat_messages_fts(rowid,content) VALUES(new.id,new.content); END");
+   if(!$ftsExists)$db->exec("INSERT INTO chat_messages_fts(chat_messages_fts) VALUES('rebuild')");
+  } catch (Throwable $e) { error_log('DCP optional chat FTS index unavailable: '.$e->getMessage()); }
   $db->exec("CREATE TABLE IF NOT EXISTS task_inbox (id TEXT PRIMARY KEY,session_id TEXT NULL,message TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'queued' CHECK(status IN ('queued','cancelled','sent')),priority INTEGER NOT NULL DEFAULT 100,created_at TEXT NOT NULL,updated_at TEXT NOT NULL,FOREIGN KEY(session_id) REFERENCES chat_sessions(id) ON DELETE CASCADE)");
-  $taskInboxCols=$db->query("PRAGMA table_info(task_inbox)")->fetchAll(PDO::FETCH_ASSOC);$hasTaskTarget=false;foreach($taskInboxCols as $column){if(($column["name"]??"")==="target_agent"){$hasTaskTarget=true;break;}}if(!$hasTaskTarget)$db->exec("ALTER TABLE task_inbox ADD COLUMN target_agent TEXT NOT NULL DEFAULT 'dp-core'");
+  $taskInboxCols=$db->query("PRAGMA table_info(task_inbox)")->fetchAll(PDO::FETCH_ASSOC);$hasTaskTarget=false;foreach($taskInboxCols as $column){if(($column["name"]??"")==="target_agent"){$hasTaskTarget=true;break;}}if(!$hasTaskTarget)$db->exec("ALTER TABLE task_inbox ADD COLUMN target_agent TEXT NOT NULL DEFAULT 'dp-core'");$hasTaskDevice=false;foreach($taskInboxCols as $column){if(($column["name"]??"")==="target_device_id"){$hasTaskDevice=true;break;}}if(!$hasTaskDevice)$db->exec("ALTER TABLE task_inbox ADD COLUMN target_device_id TEXT NULL");
   $db->exec("CREATE INDEX IF NOT EXISTS idx_task_inbox_queue ON task_inbox(status,priority,created_at)");
   $db->exec("CREATE INDEX IF NOT EXISTS idx_task_inbox_session ON task_inbox(session_id,status,priority,created_at)");
   $db->exec("CREATE TABLE IF NOT EXISTS chat_jobs (id TEXT PRIMARY KEY,session_id TEXT NOT NULL,provider_id TEXT NOT NULL,model TEXT NOT NULL,message TEXT NOT NULL,history_json TEXT NOT NULL,task_inbox_id TEXT NULL,status TEXT NOT NULL CHECK(status IN ('queued','running','checkpoint_requested','checkpoint_ready','completed','failed')),reply TEXT NULL,error TEXT NULL,interrupt_requested INTEGER NOT NULL DEFAULT 0,worker_pid INTEGER NULL,lease_until TEXT NULL,created_at TEXT NOT NULL,updated_at TEXT NOT NULL,started_at TEXT NULL,completed_at TEXT NULL,checkpoint_id TEXT NULL,FOREIGN KEY(session_id) REFERENCES chat_sessions(id) ON DELETE CASCADE)");

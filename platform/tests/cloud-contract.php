@@ -24,8 +24,10 @@ $cloudMcpEnd = $cloudMcpStart === false ? false : strpos($source, "reply(404,['e
 $cloudMcpRoute = ($cloudMcpStart !== false && $cloudMcpEnd !== false) ? substr($source, $cloudMcpStart, $cloudMcpEnd - $cloudMcpStart) : '';
 
 $checks = [
+    'pairing codes and signaling connection requests remain valid for 24 hours' => str_contains($source, 'INTERVAL 24 HOUR') && str_contains($source, "'expires_in'=>86400"),
     'DCP Cloud landing page supports all nine approved DCP locales and Core-first positioning' => count(array_filter(['ar','en','nl','es','pt','fr','de','zh','ja'], static fn($locale) => str_contains($source, "'".$locale."'=>['dir'"))) === 9 && str_contains($source, 'DCP Core executes locally under your policies') && str_contains($source, 'radial-gradient'),
     'production APP_KEY must be at least 32 printable non-placeholder characters' => str_contains($source, 'strlen($appKey)<32') && str_contains($source, 'replace[-_ ]?with'),
+    'Cloud client allows slower but realistic network handshakes before timing out' => str_contains((string)file_get_contents(__DIR__ . '/../app/Services/CloudService.php'), 'CURLOPT_CONNECTTIMEOUT=>8,CURLOPT_TIMEOUT=>15'),
     'current and previous APP_KEY hashes are supported during rotation' => count($rotationHashes) === 2 && hash_equals($rotationHashes[0], dcp_cloud_hash_token($rotationToken, $currentKey)) && hash_equals($rotationHashes[1], dcp_cloud_hash_token($rotationToken, $previousKey)),
     'auth, account linking and pairing-code lookup accept previous-key tokens' => substr_count($source, 'hash_token_candidates(') >= 5,
     'token helper is denied to direct HTTP requests' => str_contains((string)file_get_contents(__DIR__ . '/../cloud/.htaccess'), 'RewriteRule ^token[.]php$ - [F,L,NC]'),

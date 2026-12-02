@@ -8,7 +8,7 @@ DirectoryIndex index.php
   RewriteRule ^assets/(.*)$ public/assets/$1 [L,NC]
 
   # Block internal code, scripts, runtime payloads and local user data.
-  RewriteRule ^(app|bootstrap|config|cloud|cloud-platform-upload|dcp-env|data|storage|scripts|tests|wrappers|plugins|locales|integrations)(/|$) - [F,L,NC]
+  RewriteRule ^(app|bootstrap|config|cloud|cloud-platform-upload|dcp-env|data|storage|UserData|scripts|tests|wrappers|plugins|locales|integrations)(/|$) - [F,L,NC]
   RewriteRule ^public/(?!assets/).*$ - [F,L,NC]
   RewriteRule (^|/)\.(?!well-known/) - [F,L]
   RewriteRule (^|/)(\.env|composer\.(json|lock)|package(-lock)?\.json|.*\.(sqlite3?|db|key|pem|log|bak|zip))$ - [F,L,NC]

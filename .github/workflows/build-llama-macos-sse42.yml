@@ -56,8 +56,8 @@ jobs:
           bash platform/scripts/clone-pinned-source.sh \
             https://github.com/ggml-org/llama.cpp.git b12655 "$SOURCE" 5
           test -f "$SOURCE/CMakeLists.txt"
-          DCP_LLAMA_SOURCE="$SOURCE" DCP_BUILD_JOBS=3 bash platform/dcp-env/engines/llama.cpp/build-macos-generic.sh
-          BUILD="platform/dcp-env/build/llama-macos-x64-sse42"
+          DCP_LLAMA_SOURCE="$SOURCE" DCP_BUILD_JOBS=3 bash dcp-env/engines/llama.cpp/build-macos-generic.sh
+          BUILD="dcp-env/build/llama-macos-x64-sse42"
           grep -F "$OPENSSL_ROOT_DIR/lib/libssl.a" "$BUILD/CMakeCache.txt"
           grep -F "$OPENSSL_ROOT_DIR/lib/libcrypto.a" "$BUILD/CMakeCache.txt"
 
@@ -65,7 +65,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          RUNTIME="platform/dcp-env/engines/llama.cpp/macos-x64-sse42"
+          RUNTIME="dcp-env/engines/llama.cpp/macos-x64-sse42"
           test -x "$RUNTIME/llama-server"
           test -s "$RUNTIME/LICENSE"
           test -s "$RUNTIME/OpenSSL-LICENSE.txt"
@@ -85,6 +85,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: dcp-llama-macos-x64-sse42
-          path: platform/dcp-env/engines/llama.cpp/macos-x64-sse42/
+          path: dcp-env/engines/llama.cpp/macos-x64-sse42/
           if-no-files-found: error
           retention-days: 14

@@ -42,7 +42,7 @@ Legacy Alpha 9 packages have no packageRevision field and are treated as revisio
 ## Implemented Windows updater improvements
 
 Files:
-- platform/wrappers/windows/Program.cs
+- launchers/wrappers/windows/Program.cs
 - platform/scripts/update-windows.ps1
 - platform/tests/update-windows.ps1
 - .github/workflows/test-windows-package.yml
@@ -52,7 +52,7 @@ Changes:
 2. Validate that the manifest version matches the GitHub release tag, and that the manifest URL is HTTPS on the official github.com/AmrAdeldotcom/DCP/releases/download/ origin.
 3. Validate SHA-256 format and non-negative file sizes; reject user-data paths including DCP-UserData, platform/data, and platform/storage.
 4. Compare previous manifest chain by both semantic version and package revision.
-5. Update PowerShell apply logic to accept schema 1/2 and verify the actual packaged PHP path: platform/dcp-env/runtime/php/windows-x64/php.exe.
+5. Update PowerShell apply logic to accept schema 1/2 and verify the actual packaged PHP path: dcp-env/runtime/php/windows-x64/php.exe.
 6. Reject path traversal, drive-qualified paths, and reparse-point traversal.
 7. Validate all payload hashes/sizes before writing any installed file.
 8. Back up replaced files, restore them in reverse order on mid-apply failure, retain the two most recent rollback snapshots under %LOCALAPPDATA%/DCP/rollback, and write update-status.json.

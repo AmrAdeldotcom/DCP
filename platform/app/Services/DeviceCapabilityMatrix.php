@@ -22,8 +22,8 @@ final class DeviceCapabilityMatrix {
    $this->entry('workspace.write','Local workspace write',$workspace?'available':'unavailable','explicit-approval',$workspace?'Writes are limited to approved DCP tasks and the private workspace.':'DCP Local Node workspace adapter is not connected.'),
    $this->entry('terminal.execute','Full local terminal',$terminal?'available':'unavailable','signed_in_user',$terminal?'Full shell commands and scripts run as the DCP OS user. Remote devices require explicit user approval before execution.':'Full terminal adapter is not connected.'),
    $this->entry('device.inventory','Local device inventory',$devices?'available':'unavailable','not_required',$devices?'Local device inventory is available.':'Device inventory adapter is not connected.'),
-   $this->entry('remote.task.dispatch','Remote task dispatch','not_implemented','not_available','DCP Cloud pairing currently grants presence/signaling only. Legacy token-authenticated Device Agent task polling is tracked separately.'),
-   $this->entry('remote.browser.control','Remote browser control','not_implemented','not_available','Shared browser transport and explicit browser capability grants are not implemented.'),
+   $this->entry('remote.task.dispatch','Remote task dispatch','signaling_only','not_available','Cloud pairing does not transport tasks. See the separately listed legacy Device Agent capability for authenticated, explicitly approved workspace tasks.'),
+   $this->entry('remote.browser.control','Remote browser control','not_implemented','not_available','The DiGiPL Browser bridge is not integrated yet. It requires an authenticated DCP Local session and a target-side browser capability grant.'),
   ];
  }
 
@@ -39,7 +39,7 @@ final class DeviceCapabilityMatrix {
    $this->entry('presence','Device presence',$presence?($paused?'paused':'granted'):'not_granted','explicit_pairing_scope',$presence?($paused?'Presence is granted but currently paused.':'Presence sharing was explicitly approved.'):'Presence sharing was not granted.'),
    $this->entry('signaling','Connection signaling',$signaling?'granted':'not_granted','explicit_pairing_scope',$signaling?'Opaque connection signaling was explicitly approved.':'Connection signaling was not granted.'),
   ];
-  foreach(self::REMOTE_UNAVAILABLE as $id=>$label)$matrix[]=$this->entry($id,$label,'not_implemented','not_available','Remote execution is disabled until authenticated transport, per-device workspace isolation, capability enforcement and audit are implemented.');
+  foreach(self::REMOTE_UNAVAILABLE as $id=>$label){$status=$id==='task.dispatch'?'signaling_only':'not_implemented';$reason=$id==='task.dispatch'?'Cloud pairing provides signaling only. An independent legacy Device Agent path is reported in the separate legacy agent inventory.':'This capability requires an authenticated DCP Local transport, target-side authorization, explicit grants and audit; it is not enabled by pairing alone.';$matrix[]=$this->entry($id,$label,$status,'not_available',$reason);}
   return $matrix;
  }
 
@@ -57,7 +57,7 @@ final class DeviceCapabilityMatrix {
   ]];
  }
 
- public function attachLegacyDevices(array $devices):array {foreach($devices as &$device)$device['capability_matrix']=$this->legacyDevice($device);unset($device);return $devices;}
+ public function attachLegacyDevices(array $devices):array {foreach($devices as &$device){$legacy=$this->legacyDevice($device);$device['capability_matrix']=is_array($legacy['capabilities']??null)?$legacy['capabilities']:[];}unset($device);return $devices;}
 
  public function attachRemote(array $devices):array {
   foreach($devices as &$device)$device['capability_matrix']=$this->remote($device);

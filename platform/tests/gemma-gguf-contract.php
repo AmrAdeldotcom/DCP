@@ -1,0 +1,68 @@
+<?php
+declare(strict_types=1);
+
+require_once __DIR__ . '/../app/Services/LocalAIService.php';
+$assert = static function (bool $condition, string $label): void {
+    echo ($condition ? 'PASS: ' : 'FAIL: ') . $label . PHP_EOL;
+    if (!$condition) throw new RuntimeException('Gemma GGUF contract failed: ' . $label);
+};
+$root = sys_get_temp_dir() . '/dcp-gemma-contract-' . bin2hex(random_bytes(5));
+$storage = $root . '/storage';
+$home = $root . '/home';
+$models = $root . '/Models/macOS';
+mkdir($storage, 0700, true);
+mkdir($home, 0700, true);
+mkdir($models . '/gguf', 0700, true);
+$oldHome = getenv('HOME');
+$oldModels = getenv('DCP_MODELS_DIR');
+$oldCache = getenv('LLAMA_CACHE');
+putenv('HOME=' . $home);
+putenv('DCP_MODELS_DIR=' . $models);
+putenv('LLAMA_CACHE');
+$filename = 'gemma-3-1b-it-Q8_0.gguf';
+$modelPath = $models . DIRECTORY_SEPARATOR . 'gguf' . DIRECTORY_SEPARATOR . $filename;
+$header = 'GGUF' . pack('V', 3) . pack('P', 1) . pack('P', 1);
+file_put_contents($modelPath, $header . str_repeat("\0", 1024 * 1024));
+$service = new LocalAIService(['storage' => $storage]);
+$fileMethod = new ReflectionMethod(LocalAIService::class, 'internalGemmaModelFile');
+$fileMethod->setAccessible(true);
+$resolved = $fileMethod->invoke($service);
+$assert($resolved === realpath($modelPath), 'DCP detects the exact root Models/macOS/gguf Gemma Q8 GGUF without copying it');
+$argsMethod = new ReflectionMethod(LocalAIService::class, 'llamaModelArguments');
+$argsMethod->setAccessible(true);
+$args = $argsMethod->invoke($service, 'gemma3:1b');
+$assert(($args[0] ?? '') === '-m' && ($args[1] ?? '') === realpath($modelPath), 'llama.cpp receives the existing Q8 file path directly');
+$status = $service->status();
+$gemma = $status['model_files']['gemma3:1b'] ?? [];
+$assert(($gemma['downloaded'] ?? false) === true && ($gemma['path'] ?? '') === realpath($modelPath) && ($gemma['quantization'] ?? '') === 'Q8_0', 'Local AI status reports the internal DCP Q8 model and its real path');
+$assert(count(glob($models . '/gguf/*') ?: []) === 1, 'Gemma detection does not create a duplicate model file');
+$predict = new ReflectionMethod(LocalAIService::class, 'llamaPredictTokens');
+$predict->setAccessible(true);
+$assert($predict->invoke($service, 'gemma3:1b') === 256, 'Gemma 1B uses a bounded 256-token generation budget');
+$outside = $root . '/outside.gguf';
+file_put_contents($outside, $header . str_repeat("\0", 1024 * 1024));
+unlink($modelPath);
+symlink($outside, $modelPath);
+$assert($fileMethod->invoke($service) === '', 'DCP rejects a symlink in the external model directory');
+unlink($modelPath);
+if (PHP_OS_FAMILY === 'Darwin') {
+    putenv('DCP_MODELS_DIR');
+    $expectedDefault = dirname(__DIR__, 2) . '/Models/macOS/gguf/' . $filename;
+    $defaultPath = $fileMethod->invoke($service);
+    $assert($defaultPath !== '' && $defaultPath === realpath($expectedDefault) && filesize($defaultPath) > 1000000000, 'macOS default discovery resolves the real Q8 file in the root Models/macOS/gguf directory');
+}
+unlink($outside);
+@rmdir($models . '/gguf');
+@rmdir($models);
+@rmdir($home . '/Downloads/DiGiPL/Models/llama.cpp');
+@rmdir($home . '/Downloads/DiGiPL/Models');
+@rmdir($home . '/Downloads/DiGiPL');
+@rmdir($home . '/Downloads');
+@rmdir($home);
+@rmdir($storage . '/cache');
+@rmdir($storage);
+@rmdir($root);
+if ($oldHome === false) putenv('HOME'); else putenv('HOME=' . $oldHome);
+if ($oldModels === false) putenv('DCP_MODELS_DIR'); else putenv('DCP_MODELS_DIR=' . $oldModels);
+if ($oldCache === false) putenv('LLAMA_CACHE'); else putenv('LLAMA_CACHE=' . $oldCache);
+echo "ALL GEMMA GGUF CONTRACT CHECKS PASSED\n";

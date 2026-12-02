@@ -17,11 +17,17 @@ def main() -> int:
         (base / 'platform/app/keep.php').write_text('same')
         (target / 'platform/app/keep.php').write_text('same')
         (base / 'platform/app/old.php').write_text('remove me')
+        (base / 'platform/AI-AGENT-GUIDE.md').write_text('old in-app agent guide')
         (target / 'platform/app/Database.php').write_text('new database class')
+        (target / 'platform/AI-AGENT-GUIDE.md').write_text('updated in-app agent guide')
         (base / 'DCP-UserData/Linux/data').mkdir(parents=True)
         (target / 'DCP-UserData/Linux/data').mkdir(parents=True)
         (base / 'DCP-UserData/Linux/data/dcp.sqlite').write_bytes(b'private-old-db')
         (target / 'DCP-UserData/Linux/data/dcp.sqlite').write_bytes(b'private-new-db')
+        (base / 'platform/UserData/Linux/data').mkdir(parents=True)
+        (target / 'platform/UserData/Linux/data').mkdir(parents=True)
+        (base / 'platform/UserData/Linux/data/dcp.sqlite').write_bytes(b'private-old-platform-db')
+        (target / 'platform/UserData/Linux/data/dcp.sqlite').write_bytes(b'private-new-platform-db')
         (base / 'platform/storage/keys').mkdir(parents=True)
         (target / 'platform/storage/keys').mkdir(parents=True)
         (base / 'platform/storage/keys/master.key').write_bytes(b'old-key')
@@ -40,7 +46,7 @@ def main() -> int:
             run(str(DELTA), '--base-dir', str(base), '--target-dir', str(target), '--output', str(archive), '--index', str(index), '--format', fmt)
             data = json.loads(index.read_text())
             paths = {item['path'] for item in data['files']}
-            assert paths == {'platform/app/Database.php', 'Run-DCP.sh', 'platform/cloud/.env.example'}, paths
+            assert paths == {'platform/app/Database.php', 'platform/AI-AGENT-GUIDE.md', 'Run-DCP.sh', 'platform/cloud/.env.example'}, paths
             assert data['deleted'] == ['platform/app/old.php'], data['deleted']
             if fmt == 'tar.gz':
                 with tarfile.open(archive, 'r:gz') as package:
@@ -49,7 +55,7 @@ def main() -> int:
                 with zipfile.ZipFile(archive) as package:
                     names = set(package.namelist())
             assert names == paths, names
-            assert not any('DCP-UserData' in name or 'master.key' in name or '.sqlite' in name or name.startswith('payload/') or name == 'DCP-Windows-update.json' for name in names)
+            assert not any('DCP-UserData' in name or 'platform/UserData' in name or 'master.key' in name or '.sqlite' in name or name.startswith('payload/') or name == 'DCP-Windows-update.json' for name in names)
             print(f'PASS: {fmt} delta contains only changed app files and explicit deletions; user data excluded')
 
         full = work / 'DCP-Linux-x64.tar.gz'; full.write_bytes(b'full-package-fixture')
@@ -68,6 +74,15 @@ def main() -> int:
         assert parsed['full']['deleted'] == ['platform/app/old.php']
         assert parsed['delta']['asset']['name'] == 'DCP-Linux-x64-delta.tar.gz'
         print('PASS: schema 3 manifest binds platform, exact base revision, full fallback and asset hashes')
+        unsafe_index = work / 'unsafe-delta-index.json'
+        unsafe_index.write_text(json.dumps({'schema': 1, 'files': [{'path':'platform/UserData/Linux/data/dcp.sqlite','size':1,'sha256':'a'*64}], 'deleted': []}))
+        unsafe = subprocess.run([sys.executable, str(MANIFEST), '--platform','linux','--architecture','x64','--version-manifest',str(version), '--release-tag','v1.0.0-alpha.10','--commit','a'*40,'--full-package',str(full), '--delta-package',str(work/'delta.tar.gz'),'--delta-index',str(unsafe_index),'--base-version','1.0.0-alpha.9','--base-tag','v1.0.0-alpha.9','--base-revision','0','--output',str(work/'unsafe-manifest.json')], cwd=ROOT, capture_output=True, text=True)
+        assert unsafe.returncode != 0 and 'User data' in unsafe.stderr, unsafe.stdout + unsafe.stderr
+        print('PASS: schema 3 manifest rejects in-platform UserData file additions')
+        unsafe_index.write_text(json.dumps({'schema': 1, 'files': [], 'deleted': ['platform/UserData/Linux/data/dcp.sqlite']}))
+        unsafe = subprocess.run([sys.executable, str(MANIFEST), '--platform','linux','--architecture','x64','--version-manifest',str(version), '--release-tag','v1.0.0-alpha.10','--commit','a'*40,'--full-package',str(full), '--delta-package',str(work/'delta.tar.gz'),'--delta-index',str(unsafe_index),'--base-version','1.0.0-alpha.9','--base-tag','v1.0.0-alpha.9','--base-revision','0','--output',str(work/'unsafe-manifest.json')], cwd=ROOT, capture_output=True, text=True)
+        assert unsafe.returncode != 0 and 'User data' in unsafe.stderr, unsafe.stdout + unsafe.stderr
+        print('PASS: schema 3 manifest rejects in-platform UserData deletion')
         secret = target / 'platform/cloud/.env.local'
         secret.write_text('API_KEY=must-not-ship\n')
         rejected = subprocess.run([sys.executable, str(DELTA), '--base-dir', str(base), '--target-dir', str(target),

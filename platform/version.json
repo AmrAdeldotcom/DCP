@@ -1,8 +1,8 @@
 {
-  "version": "1.0.0",
-  "releaseTag": "v1.0.0",
-  "channel": "stable",
-  "build": 12,
-  "packageRevision": 3,
-  "updated_at": "2026-11-26"
+  "version": "1.0.1-beta.101",
+  "releaseTag": "v1.0.1-beta.101",
+  "channel": "beta",
+  "build": 133,
+  "packageRevision": 101,
+  "updated_at": "2026-12-01"
 }

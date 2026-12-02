@@ -33,7 +33,7 @@ def extract(archive_path: Path, destination: Path, full_package: bool) -> int:
             if rel == ".":
                 if member.isdir(): continue
                 raise ValueError("Archive root may only be a directory entry")
-            if path.parts and path.parts[0].lower() == "dcp-userdata":
+            if path.parts and (path.parts[0].lower() == "dcp-userdata" or (len(path.parts) >= 2 and path.parts[0].lower() == "platform" and path.parts[1].lower() == "userdata")):
                 if full_package: continue
                 raise ValueError(f"Delta archive attempts to include DCP user data: {rel}")
             if rel in seen:

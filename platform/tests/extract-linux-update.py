@@ -28,10 +28,11 @@ def run(path: Path, output: Path, full: bool = False, expected: bool = True) -> 
 def main() -> int:
     with tempfile.TemporaryDirectory(prefix='dcp-linux-extract-test-') as temp:
         root = Path(temp); good = root/'good.tar.gz'; out = root/'out'
-        archive(good, [('platform/app/index.php', b'hello', 'file'), ('./DCP-UserData/Linux/data/dcp.sqlite', b'secret', 'file')])
+        archive(good, [('platform/app/index.php', b'hello', 'file'), ('./DCP-UserData/Linux/data/dcp.sqlite', b'secret', 'file'), ('./platform/UserData/Linux/data/dcp.sqlite', b'new-layout-secret', 'file')])
         run(good, out, full=True)
         assert (out/'platform/app/index.php').read_bytes() == b'hello'
         assert not (out/'DCP-UserData').exists()
+        assert not (out/'platform/UserData').exists()
         print('PASS: full archive extracts app files and skips all bundled user data')
         example = root/'example.tar.gz'
         archive(example, [('platform/cloud/.env.example', b'API_KEY=replace-me\n', 'file')])

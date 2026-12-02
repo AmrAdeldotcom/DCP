@@ -47,7 +47,9 @@ final class DcpLinuxUpdater
         }
         $this->root = rtrim($real, DIRECTORY_SEPARATOR);
         $this->requestOverride = $requestOverride === null ? null : \Closure::fromCallable($requestOverride);
-        $this->userData = $this->root . '/DCP-UserData/Linux';
+        $newUserData = $this->root . '/platform/UserData/Linux';
+        $legacyUserData = $this->root . '/DCP-UserData/Linux';
+        $this->userData = (is_dir($newUserData) || !is_dir($legacyUserData)) ? $newUserData : $legacyUserData;
         $this->publicKey = $this->root . '/platform/update/release-public.pem';
         if (!is_dir($this->userData) || !is_file($this->root . '/platform/version.json')) {
             throw new RuntimeException('This is not a complete portable DCP Linux installation.');
@@ -86,6 +88,9 @@ final class DcpLinuxUpdater
     private function checkUnlockedOnline(): array
     {
         $versionData = $this->installedVersion();
+        if (($versionData['channel'] ?? '') === 'beta' || str_contains((string)($versionData['version'] ?? ''), '-beta.')) {
+            return ['ok' => true, 'available' => false, 'retryable' => false, 'message' => 'Automatic GitHub updates are disabled for DCP beta test builds.'];
+        }
         $release = $this->latestCompleteRelease();
         if ($release === null) {
             return [
@@ -713,14 +718,14 @@ final class DcpLinuxUpdater
         $healthy = false;
         try {
             for ($attempt = 0; $attempt < 30; $attempt++) {
-                $status = curl_init('http://127.0.0.1:' . $port . '/api/status');
+                $status = curl_init('http://127.0.0.1:' . $port . '/api/v1/health/ready');
                 curl_setopt_array($status, [CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT => 1, CURLOPT_TIMEOUT => 3, CURLOPT_HTTPHEADER => ['Connection: close']]);
                 $body = curl_exec($status);
                 $code = (int)curl_getinfo($status, CURLINFO_RESPONSE_CODE);
                 curl_close($status);
                 if ($body !== false && $code === 200) {
                     $json = json_decode($body, true);
-                    if (is_array($json) && ($json['ok'] ?? false) === true) { $healthy = true; break; }
+                    if (is_array($json) && ($json['ok'] ?? false) === true && ($json['readiness']['php'] ?? '') === 'ok' && ($json['readiness']['database'] ?? '') === 'ok') { $healthy = true; break; }
                 }
                 $state = proc_get_status($server);
                 if (empty($state['running'])) break;
@@ -732,7 +737,7 @@ final class DcpLinuxUpdater
         }
         if (!$healthy) {
             $details = is_file($log) ? substr((string)file_get_contents($log), -3000) : '';
-            throw new RuntimeException('Updated DCP /api/status did not become healthy. ' . $details);
+            throw new RuntimeException('Updated DCP readiness endpoint did not become healthy. ' . $details);
         }
     }
 
@@ -767,7 +772,7 @@ try {
         exit(0);
     }
     if ($mode === '--watch') {
-        $logPath = dirname(__DIR__, 2) . '/DCP-UserData/Linux/storage/logs/updater.log';
+        $logPath = $updater->userData . '/storage/logs/updater.log';
         $log = static function (string $message) use ($logPath): void {
             @file_put_contents($logPath, '[' . gmdate('c') . '] ' . $message . PHP_EOL, FILE_APPEND | LOCK_EX);
         };

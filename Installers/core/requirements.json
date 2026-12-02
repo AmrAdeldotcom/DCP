@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "product": "DCP",
+  "shared_install_phases": ["detect", "preflight", "install_missing_dependencies", "download_verified_package", "install", "verify", "launch"],
+  "required": {
+    "all": ["python3", "php_cli", "php_8_2_or_newer", "php_extensions:curl,intl,mbstring,openssl,pdo_sqlite,sodium,fileinfo"],
+    "windows": ["Microsoft Edge WebView2 Evergreen Runtime", "Microsoft Visual C++ 2015-2022 Redistributable x64"],
+    "macos": ["Apple WebKit (system framework)"],
+    "linux": ["GTK3 runtime", "WebKit2GTK 4.1 runtime"]
+  },
+  "optional_after_install": ["Node.js 24.22.3 for DC/DSH, installed only from Agent Installation Assistant"]
+}

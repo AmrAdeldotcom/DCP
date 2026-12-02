@@ -25,7 +25,13 @@ final class DcpTerminalSessionClient {
    if(!is_file($this->secretFile)||strlen(trim((string)file_get_contents($this->secretFile)))!==64){$token=bin2hex(random_bytes(32));file_put_contents($this->secretFile,$token,LOCK_EX);@chmod($this->secretFile,0600);}
    $script=dirname(__DIR__,2).DIRECTORY_SEPARATOR.'bin'.DIRECTORY_SEPARATOR.'terminal-session-daemon.php';if(!is_file($script))throw new RuntimeException('Terminal session daemon entry point is missing.');
    if(PHP_OS_FAMILY==='Windows'){$cmd='cmd.exe /D /C start "" /B '.escapeshellarg(PHP_BINARY).' '.escapeshellarg($script).' '.escapeshellarg($this->runtime).' >NUL 2>&1';pclose(popen($cmd,'r'));}
-   else{$cmd='nohup '.escapeshellarg(PHP_BINARY).' '.escapeshellarg($script).' '.escapeshellarg($this->runtime).' >/dev/null 2>&1 < /dev/null &';exec($cmd);}
+   else{
+    // The daemon must not inherit the PHP web server's listening socket (or any
+    // other non-stdio descriptor). Otherwise it can keep the DCP HTTP port bound
+    // after the web server exits, leaving a dead listener that accepts no requests.
+    $worker='for fd in {3..255}; do eval "exec ${fd}>&-" 2>/dev/null || true; done; exec '.escapeshellarg(PHP_BINARY).' '.escapeshellarg($script).' '.escapeshellarg($this->runtime);
+    $cmd='nohup /bin/bash -c '.escapeshellarg($worker).' >/dev/null 2>&1 < /dev/null &';exec($cmd);
+   }
    for($i=0;$i<60;$i++){usleep(50000);$state=$this->readState();if($state&&$this->ping($state))return $state;}
    throw new RuntimeException('DCP terminal session daemon did not become ready.');
   }finally{flock($lock,LOCK_UN);fclose($lock);}

@@ -1,12 +1,12 @@
 # DCP Product Vision
 
 ## Product promise
-One portable DCP folder can be carried to a compatible Mac or Windows machine and launched without changing that machine's existing Apache, PHP, Ollama, Python, Node, MySQL or other services. DCP detects what is already installed and only provisions missing dependencies inside its own managed environment.
+One portable DCP folder can be carried to a compatible Mac or Windows machine and launched without changing that machine's existing Apache, PHP, Python, Node, MySQL or other services. DCP detects what is already installed and only provisions missing dependencies inside its own managed environment.
 
 ## Main experiences
 - Home / Overview: honest health of the local platform, engines, providers, agents, cloud and remote peers.
 - Chat: one conversation surface for local models, API providers and invited devices/agents; mentions such as @dc and @dsh; approval cards; persistent hierarchical memory.
-- Local AI: discover system Ollama/llama.cpp first, then DCP-managed runtimes; custom GGUF import, run, convert to Ollama, switch engine, delete safely.
+- Local AI: one DCP-bundled llama.cpp engine; GGUF and supported raw-model conversion; quantization, mmap, KV cache, split/merge, adapters and DCP-owned model storage. Existing external inference services are not silently adopted.
 - Devices: local identity, cloud status, account sign-in, pairing invitations, incoming approvals, online presence, permissions, pause/resume/revoke and per-device workspace.
 - Connections: API providers and agent adapters with install/start/stop/restart/login/test/uninstall actions and truthful status.
 - Mail: dedicated inbox/outbox/drafts/sent/failed, multiple sender/recipient identities, SMTP/IMAP, attachments, AI task-based composition, replies and delivery history.

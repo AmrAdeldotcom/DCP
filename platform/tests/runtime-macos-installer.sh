@@ -12,7 +12,7 @@ pass() { echo "PASS: $1"; PASS=$((PASS + 1)); }
 make_fixture() {
   local name="$1"
   local root="$TMP/$name"
-  mkdir -p "$root/platform/scripts" "$root/platform/dcp-env/runtime/php/macos-x64/bin" "$root/platform/dcp-env/runtime/php/macos-x64/conf.d" "$root/platform/dcp-env/runtime/php/macos-arm64/bin" "$root/bin"
+  mkdir -p "$root/platform/scripts" "$root/dcp-env/runtime/php/macos-x64/bin" "$root/dcp-env/runtime/php/macos-x64/conf.d" "$root/dcp-env/runtime/php/macos-arm64/bin" "$root/bin"
   cp "$ROOT/platform/scripts/install-runtime-macos.sh" "$root/platform/scripts/install-runtime-macos.sh"
   cp "$ROOT/platform/scripts/verify-runtime.php" "$root/platform/scripts/verify-runtime.php"
   chmod +x "$root/platform/scripts/install-runtime-macos.sh"
@@ -20,12 +20,12 @@ make_fixture() {
   chmod +x "$root/bin/php"
   printf '%s\n' '#!/bin/sh' 'echo x86_64' > "$root/bin/uname"
   chmod +x "$root/bin/uname"
-  printf '%s\n' '#!/bin/sh' 'echo DCP_TEST_MANAGED_PHP' 'exit 0' > "$root/platform/dcp-env/runtime/php/macos-x64/bin/php"
-  chmod +x "$root/platform/dcp-env/runtime/php/macos-x64/bin/php"
-  shasum -a 256 "$root/platform/dcp-env/runtime/php/macos-x64/bin/php" | awk '{print $1}' > "$root/platform/dcp-env/runtime/php/macos-x64/php.sha256"
-  printf 'memory_limit=128M\n' > "$root/platform/dcp-env/runtime/php/macos-x64/php.ini"
-  printf '%s\n' '#!/bin/sh' 'echo DCP_TEST_ARM_PHP' 'exit 0' > "$root/platform/dcp-env/runtime/php/macos-arm64/bin/php"
-  chmod +x "$root/platform/dcp-env/runtime/php/macos-arm64/bin/php"
+  printf '%s\n' '#!/bin/sh' 'echo DCP_TEST_MANAGED_PHP' 'exit 0' > "$root/dcp-env/runtime/php/macos-x64/bin/php"
+  chmod +x "$root/dcp-env/runtime/php/macos-x64/bin/php"
+  shasum -a 256 "$root/dcp-env/runtime/php/macos-x64/bin/php" | awk '{print $1}' > "$root/dcp-env/runtime/php/macos-x64/php.sha256"
+  printf 'memory_limit=128M\n' > "$root/dcp-env/runtime/php/macos-x64/php.ini"
+  printf '%s\n' '#!/bin/sh' 'echo DCP_TEST_ARM_PHP' 'exit 0' > "$root/dcp-env/runtime/php/macos-arm64/bin/php"
+  chmod +x "$root/dcp-env/runtime/php/macos-arm64/bin/php"
   printf '%s\n' "$root"
 }
 
@@ -47,22 +47,22 @@ case "$INCOMPATIBLE_OUTPUT" in *DCP_TEST_MANAGED_PHP*) pass "managed PHP is used
 
 FIXTURE="$(make_fixture corrupt)"
 rm -f "$FIXTURE/bin/php"
-printf '%s\n' '#!/bin/sh' 'echo DCP_TEST_CORRUPTED_PHP' 'exit 0' > "$FIXTURE/platform/dcp-env/runtime/php/macos-x64/bin/php"
-chmod +x "$FIXTURE/platform/dcp-env/runtime/php/macos-x64/bin/php"
+printf '%s\n' '#!/bin/sh' 'echo DCP_TEST_CORRUPTED_PHP' 'exit 0' > "$FIXTURE/dcp-env/runtime/php/macos-x64/bin/php"
+chmod +x "$FIXTURE/dcp-env/runtime/php/macos-x64/bin/php"
 if DCP_PHP_SYSTEM_CANDIDATES="" PATH="$FIXTURE/bin:/usr/bin:/bin:/usr/sbin:/sbin" "$FIXTURE/platform/scripts/install-runtime-macos.sh" >/dev/null 2>&1; then
   fail "managed PHP with a mismatched SHA-256 must be rejected"
 fi
 pass "managed PHP checksum mismatch is rejected"
 
 FIXTURE="$(make_fixture no-checksum)"
-rm -f "$FIXTURE/bin/php" "$FIXTURE/platform/dcp-env/runtime/php/macos-x64/php.sha256"
+rm -f "$FIXTURE/bin/php" "$FIXTURE/dcp-env/runtime/php/macos-x64/php.sha256"
 if DCP_PHP_SYSTEM_CANDIDATES="" PATH="$FIXTURE/bin:/usr/bin:/bin:/usr/sbin:/sbin" "$FIXTURE/platform/scripts/install-runtime-macos.sh" >/dev/null 2>&1; then
   fail "managed PHP without a checksum must be rejected"
 fi
 pass "managed PHP without a checksum is rejected"
 
 FIXTURE="$(make_fixture unsupported)"
-rm -f "$FIXTURE/bin/php" "$FIXTURE/platform/dcp-env/runtime/php/macos-x64/bin/php" "$FIXTURE/platform/dcp-env/runtime/php/macos-arm64/bin/php"
+rm -f "$FIXTURE/bin/php" "$FIXTURE/dcp-env/runtime/php/macos-x64/bin/php" "$FIXTURE/dcp-env/runtime/php/macos-arm64/bin/php"
 printf '%s\n' '#!/bin/sh' 'echo i386' > "$FIXTURE/bin/uname"
 chmod +x "$FIXTURE/bin/uname"
 if DCP_PHP_SYSTEM_CANDIDATES="" PATH="$FIXTURE/bin:/usr/bin:/bin:/usr/sbin:/sbin" "$FIXTURE/platform/scripts/install-runtime-macos.sh" >/dev/null 2>&1; then

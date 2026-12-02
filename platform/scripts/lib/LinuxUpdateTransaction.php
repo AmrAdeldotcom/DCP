@@ -64,7 +64,7 @@ final class DcpLinuxUpdateTransaction
             $relative = str_replace(DIRECTORY_SEPARATOR, '/', $relative);
             $lowerRelative = strtolower($relative);
             if ($relative === 'DCP-UserData' || str_starts_with($relative, 'DCP-UserData/')
-                || preg_match('#^platform/(?:data|storage)(?:/|$)#', $lowerRelative)
+                || preg_match('#^platform/(?:userdata|data|storage)(?:/|$)#', $lowerRelative)
                 || preg_match('#(^|/)\.env(?:$|\.(?!example$))#', $lowerRelative)) {
                 continue;
             }
@@ -340,7 +340,11 @@ final class DcpLinuxUpdateTransaction
         foreach ($iterator as $item) {
             if ($item->isLink()) throw new RuntimeException('Staging tree contains a symbolic link.');
             $relative = str_replace(DIRECTORY_SEPARATOR, '/', substr($item->getPathname(), strlen($stage) + 1));
-            if ($allowUserData && ($relative === 'DCP-UserData' || str_starts_with($relative, 'DCP-UserData/'))) continue;
+            if ($allowUserData && (
+                $relative === 'DCP-UserData' || str_starts_with($relative, 'DCP-UserData/')
+                || strcasecmp($relative, 'platform/UserData') === 0
+                || stripos($relative, 'platform/UserData/') === 0
+            )) continue;
             if ($item->isDir()) continue;
             if (!$item->isFile() || !isset($allowed[$relative])) {
                 throw new RuntimeException('Staging tree contains an unlisted or non-regular file: ' . $relative);

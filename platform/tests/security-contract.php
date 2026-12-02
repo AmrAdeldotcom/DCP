@@ -30,11 +30,11 @@ $checks = [
     'GGUF import enforces extension, size, symlink, hash and private file mode checks' => str_contains($gguf, "PATHINFO_EXTENSION") && str_contains($gguf, '21474836480') && str_contains($gguf, 'is_link($source)') && str_contains($gguf, "hash_file('sha256'") && str_contains($gguf, '0600'),
 ];
 $cloudClient = file_get_contents(__DIR__ . '/../app/Services/CloudService.php');
-$macWrapper = file_get_contents(__DIR__ . '/../wrappers/macos/main.m');
-$winWrapper = file_get_contents(__DIR__ . '/../wrappers/windows/Program.cs');
-$linuxWrapper = file_get_contents(__DIR__ . '/../wrappers/linux/dcp-webview.c');
-$checks['Cloud heartbeat retries transient network failures without retrying unsafe mutations'] = str_contains($cloudClient, "\$path==='/devices/heartbeat'") && str_contains($cloudClient, '$attempts=') && str_contains($cloudClient, 'automatic reconnect attempts');
-$checks['all three desktop launchers permit large GGUF file uploads'] = str_contains($macWrapper, 'upload_max_filesize=1G') && str_contains($winWrapper, 'upload_max_filesize=1G') && str_contains($linuxWrapper, 'upload_max_filesize=1G');
+$macWrapper = file_get_contents(__DIR__ . '/../../launchers/wrappers/macos/main.m');
+$winWrapper = file_get_contents(__DIR__ . '/../../launchers/wrappers/windows/Program.cs');
+$linuxWrapper = file_get_contents(__DIR__ . '/../../launchers/wrappers/linux/dcp-webview.c');
+$checks['Cloud status/auth POSTs are single-attempt with resilient bounded timeouts; only idempotent GET requests may retry'] = str_contains($cloudClient, "\$retryable=strtoupper(\$method)==='GET';") && str_contains($cloudClient, 'CURLOPT_CONNECTTIMEOUT=>8,CURLOPT_TIMEOUT=>15');
+$checks['all three desktop launchers permit large GGUF file uploads'] = str_contains($macWrapper, 'upload_max_filesize=20G') && str_contains($winWrapper, 'upload_max_filesize=20G') && str_contains($linuxWrapper, 'upload_max_filesize=20G');
 $checks['Windows and macOS desktop wrapper logs start fresh on each launch'] = str_contains($macWrapper, 'removeItemAtPath:log.path') && str_contains($winWrapper, 'File.WriteAllText(LogPath, string.Empty)');
 $failed = 0;
 foreach ($checks as $label => $ok) {

@@ -47,7 +47,8 @@ if (($clientPing['id'] ?? null) !== 2 || !isset($clientPing['result'])) throw ne
 
 $send(['jsonrpc'=>'2.0','id'=>3,'method'=>'tools/list','params'=>new stdClass()]);
 $tools = $read();
-if (count($tools['result']['tools'] ?? []) !== 35) throw new RuntimeException('MCP tool registry must expose exactly 35 tools with one full terminal.');
+$toolNames = array_column($tools['result']['tools'] ?? [], 'name');
+if (count($toolNames) !== 40 || !in_array('dcp_terminal_execute', $toolNames, true) || in_array('dcp_run_safe_terminal', $toolNames, true) || !in_array('dcp_chat_memory_search', $toolNames, true)) throw new RuntimeException('MCP tool registry must expose 35 Core tools plus five conversation-memory tools and one full terminal.');
 
 fclose($pipes[0]);
 $stdoutRemainder = stream_get_contents($pipes[1]);

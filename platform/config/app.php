@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 $appRoot = realpath(dirname(__DIR__, 2)) ?: dirname(__DIR__, 2);
+$platformRoot = realpath(__DIR__ . '/..') ?: dirname(__DIR__);
 $osKey = match (PHP_OS_FAMILY) {
     'Darwin' => 'macOS',
     'Windows' => 'Windows',
@@ -9,9 +10,18 @@ $osKey = match (PHP_OS_FAMILY) {
     default => preg_replace('/[^A-Za-z0-9_-]/', '', PHP_OS_FAMILY) ?: 'Other',
 };
 $mode = (string)($_SERVER['DCP_MODE'] ?? getenv('DCP_MODE') ?: 'desktop');
-$userDataRoot = getenv('DCP_USER_DATA_DIR') ?: (
-    $appRoot . '/DCP-UserData/' . ($mode === 'web-preview' ? 'WebPreview' : $osKey)
-);
+$dataProfile = $mode === 'web-preview' ? 'WebPreview' : $osKey;
+$newUserDataRoot = $platformRoot . '/UserData/' . $dataProfile;
+$legacyUserDataRoot = $platformRoot . '/UserData/legacy-root-DCP-UserData/' . $dataProfile;
+$hasIdentityData = static function (string $root): bool {
+    return is_file($root . '/data/dcp.sqlite') || is_file($root . '/storage/keys/master.key');
+};
+$explicitUserDataRoot = trim((string)(getenv('DCP_USER_DATA_DIR') ?: ''));
+$userDataRoot = $explicitUserDataRoot !== ''
+    ? $explicitUserDataRoot
+    : (($hasIdentityData($newUserDataRoot) || !$hasIdentityData($legacyUserDataRoot))
+        ? $newUserDataRoot
+        : $legacyUserDataRoot);
 $storage = rtrim($userDataRoot, '/\\') . DIRECTORY_SEPARATOR . 'storage';
 $versionManifestPath = dirname(__DIR__) . '/version.json';
 $versionManifest = is_file($versionManifestPath)
@@ -31,7 +41,7 @@ return [
     'release_tag' => $releaseTag,
     'build' => $appBuild,
     'bind' => '127.0.0.1',
-    'port' => 60776,
+    'port' => max(1024, min(65535, (int)(getenv('DCP_PORT') ?: 60776))),
     'database' => rtrim($userDataRoot, '/\\') . DIRECTORY_SEPARATOR . 'data' . DIRECTORY_SEPARATOR . 'dcp.sqlite',
     'storage' => $storage,
     'key_file' => $storage . DIRECTORY_SEPARATOR . 'keys' . DIRECTORY_SEPARATOR . 'master.key',

@@ -1,5 +1,7 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__.'/autoload.php';
+require_once dirname(__DIR__).'/app/Services/SystemAgentRuntime.php';
 $config=require dirname(__DIR__).'/config/app.php';
 $basePath=rtrim((string)($config['base_path']??''),'/');
 $requestPath=parse_url($_SERVER['REQUEST_URI']??'/',PHP_URL_PATH)?:'/';
@@ -72,6 +74,7 @@ require dirname(__DIR__).'/app/Core/ToolAdapter.php';
 require dirname(__DIR__).'/app/Core/TaskExecutor.php';
 require dirname(__DIR__).'/app/Services/ProviderService.php';
 require dirname(__DIR__).'/app/Services/AgentService.php';
+require dirname(__DIR__).'/app/Services/ManualInstallAssistantService.php';
 require dirname(__DIR__).'/app/Services/MailService.php';
 require dirname(__DIR__).'/app/Services/TerminalService.php';
 require dirname(__DIR__).'/app/Services/DcpFilesystemService.php';
@@ -95,13 +98,37 @@ require dirname(__DIR__).'/app/Services/DcpResourceRegistryService.php';
 require dirname(__DIR__).'/app/Services/DcpResourceInvocationService.php';
 require dirname(__DIR__).'/app/Services/DcpToolRegistry.php';
 require dirname(__DIR__).'/app/Services/CloudService.php';
+require dirname(__DIR__).'/app/Services/DesktopCommanderUsageService.php';
+require dirname(__DIR__).'/app/Services/DeepSeekHarnessUsageService.php';
 require dirname(__DIR__).'/app/Services/CloudTerminalExecutionService.php';
 require dirname(__DIR__).'/app/Controllers/ApiController.php';
 require dirname(__DIR__).'/app/Controllers/PageController.php';
 $db=Database::connect($config);
 Database::migrate($db);
+
+// Lightweight readiness is dispatched before plugin, provider and agent services.
+$healthController = new \Dcp\Http\Controllers\HealthController(
+ new \Dcp\Application\UseCases\CheckApplicationHealth(
+  new \Dcp\Infrastructure\Persistence\SQLite\SqliteHealthRepository($db)
+ ),
+ $config
+);
+$healthRouter = new \Dcp\Http\Routing\Router();
+$registerHealthRoutes = require dirname(__DIR__).'/routes/health-v1.php';
+$registerHealthRoutes($healthRouter, $healthController);
+if ($healthRouter->dispatch((string)($_SERVER['REQUEST_METHOD'] ?? 'GET'), $requestPath)) exit;
+
+// Shared application services are constructed once and injected into versioned MVC controllers.
 $plugins=new PluginManager(dirname(__DIR__).'/plugins');
 $crypto=new Crypto($config['key_file']);
+$desktopCommanderUsage = new DesktopCommanderUsageService();
+$providers=new ProviderService($db,$crypto,$plugins);
+$chatService=new ChatService($providers,$plugins);
+$mailService=new MailService($db,$crypto);
+$apiRouter = new \Dcp\Http\Routing\Router();
+$registerApiV1 = require dirname(__DIR__).'/routes/api-v1.php';
+$registerApiV1($apiRouter, $db, $providers, $chatService, $plugins, $mailService, $config);
+if ($apiRouter->dispatch((string)($_SERVER['REQUEST_METHOD'] ?? 'GET'), $requestPath)) exit;
 $api=new ApiController($db,$config,$crypto,$plugins);
 $pages=new PageController($db,$config,$plugins);
 if(str_starts_with($requestPath,'/api/')||$requestPath==='/mcp'){$api->dispatch();exit;}

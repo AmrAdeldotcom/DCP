@@ -46,7 +46,7 @@ function Test-SafeUpdatePath([string]$Relative, [string]$Root) {
     if ([string]::IsNullOrWhiteSpace($Relative) -or [IO.Path]::IsPathRooted($Relative) -or
         $Relative -match '(^|[\\/])\.\.([\\/]|$)' -or $Relative -match '^[A-Za-z]:' -or
         $Relative -match '^[\\/]' -or $Relative.Contains(':')) { return $false }
-    if ($Relative -match '^(DCP-UserData|platform[\\/](data|storage))([\\/]|$)' -or $Relative -match '(^|[\\/])\.env(?:$|\.(?!example$))') { return $false }
+    if ($Relative -match '^(DCP-UserData|platform[\\/](UserData|data|storage))([\\/]|$)' -or $Relative -match '(^|[\\/])\.env(?:$|\.(?!example$))') { return $false }
     if ($Relative.IndexOfAny([char[]](@(0..31) + 127)) -ge 0) { return $false }
     foreach ($segment in ($Relative -split '/')) {
         if ($segment.EndsWith('.') -or $segment.EndsWith(' ') -or
@@ -69,7 +69,9 @@ function Test-SafeUpdatePath([string]$Relative, [string]$Root) {
 }
 
 function Test-SafeUserDataPath([string]$Relative, [string]$Root) {
-    if (-not $Relative.StartsWith('DCP-UserData/Windows/', [StringComparison]::OrdinalIgnoreCase)) { return $false }
+    $newPrefix = $Relative.StartsWith('platform/UserData/Windows/', [StringComparison]::OrdinalIgnoreCase)
+    $legacyPrefix = $Relative.StartsWith('DCP-UserData/Windows/', [StringComparison]::OrdinalIgnoreCase)
+    if (-not ($newPrefix -or $legacyPrefix)) { return $false }
     if (Test-Path -LiteralPath $Root) { $rootItem = Get-Item -LiteralPath $Root -Force; if (($rootItem.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) { return $false } }
     $rootFull = [IO.Path]::GetFullPath($Root).TrimEnd([IO.Path]::DirectorySeparatorChar) + [IO.Path]::DirectorySeparatorChar
     $cursor = $rootFull.TrimEnd([IO.Path]::DirectorySeparatorChar)
@@ -137,13 +139,17 @@ try {
         if (-not $SeenPaths.Add([string]$Relative)) { throw "Update manifest replaces and deletes the same path: $Relative" }
     }
 
-    # Snapshot only the critical SQLite/key files so a failed first launch can restore them.
+    # Snapshot critical SQLite/key files in the active profile. New packages use
+    # platform/UserData; pre-migration installs continue using DCP-UserData.
+    $NewUserDataRoot = Join-Path $InstallRoot 'platform\UserData\Windows'
+    $LegacyUserDataRoot = Join-Path $InstallRoot 'DCP-UserData\Windows'
+    $UserDataRelative = if (Test-Path -LiteralPath $NewUserDataRoot -PathType Container) { 'platform/UserData/Windows' } elseif (Test-Path -LiteralPath $LegacyUserDataRoot -PathType Container) { 'DCP-UserData/Windows' } else { 'platform/UserData/Windows' }
     $CriticalPaths = @(
-        'DCP-UserData/Windows/data/dcp.sqlite',
-        'DCP-UserData/Windows/data/dcp.sqlite-wal',
-        'DCP-UserData/Windows/data/dcp.sqlite-shm',
-        'DCP-UserData/Windows/data/dcp.sqlite-journal',
-        'DCP-UserData/Windows/storage/keys/master.key'
+        "$UserDataRelative/data/dcp.sqlite",
+        "$UserDataRelative/data/dcp.sqlite-wal",
+        "$UserDataRelative/data/dcp.sqlite-shm",
+        "$UserDataRelative/data/dcp.sqlite-journal",
+        "$UserDataRelative/storage/keys/master.key"
     )
     $CriticalRoot = Join-Path $WorkRoot 'critical-data'
     foreach ($index in 0..($CriticalPaths.Count - 1)) {
@@ -204,9 +210,12 @@ try {
             Write-Host 'Launching the updated DCP application for a startup check...'
             $Started = Start-Process -FilePath $App -WorkingDirectory $InstallRoot -PassThru
             $StartedProcessId = $Started.Id
-            $PortFile = Join-Path $env:LOCALAPPDATA 'DiGiPL\DCP\DCP-UserData\Windows\storage\runtime-port.txt'
+            $PortFile = Join-Path $InstallRoot 'platform\UserData\Windows\storage\runtime-port.txt'
             if (-not (Test-Path -LiteralPath $PortFile)) {
                 $PortFile = Join-Path $InstallRoot 'DCP-UserData\Windows\storage\runtime-port.txt'
+            }
+            if (-not (Test-Path -LiteralPath $PortFile)) {
+                $PortFile = Join-Path $env:LOCALAPPDATA 'DiGiPL\DCP\DCP-UserData\Windows\storage\runtime-port.txt'
             }
             Remove-Item -LiteralPath $PortFile -Force -ErrorAction SilentlyContinue
             $Healthy = $false

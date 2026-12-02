@@ -17,15 +17,15 @@ platform/storage/logs/*
 !platform/storage/logs/.gitkeep
 platform/storage/cache/*
 !platform/storage/cache/.gitkeep
-platform/dist/
+dist/
 DCP.app/
 DCP-*.zip
 runtime/
 
 # Local desktop builds / runtime state
-platform/dist/
-platform/wrappers/windows/bin/
-platform/wrappers/windows/obj/
+dist/
+launchers/wrappers/windows/bin/
+launchers/wrappers/windows/obj/
 platform/storage/keys/*
 !platform/storage/keys/.gitkeep
 platform/storage/reports/*
@@ -48,24 +48,42 @@ platform/storage/local-ai-pull.ps1
 
 # Portable local databases, keys, models, logs and workspaces
 DCP-UserData/
+platform/UserData/
 
 # Platform-specific DCP managed runtime binaries and build trees
-platform/dcp-env/build/
-platform/dcp-env/runtime/
-platform/dcp-env/engines/llama.cpp/macos-x64-avx2/
-platform/dcp-env/engines/llama.cpp/macos-x64-sse42/
-platform/dcp-env/engines/llama.cpp/macos-arm64/
-platform/dcp-env/engines/llama.cpp/windows-x64/
-platform/dcp-env/engines/ollama/macos-x64/
-platform/dcp-env/engines/ollama/macos-arm64/
-platform/dcp-env/engines/ollama/windows-x64/
+dcp-env/build/
+dcp-env/runtime/
+dcp-env/engines/llama.cpp/macos-x64-avx2/
+dcp-env/engines/llama.cpp/macos-x64-sse42/
+dcp-env/engines/llama.cpp/macos-arm64/
+dcp-env/engines/llama.cpp/windows-x64/
+dcp-env/engines/ollama/macos-x64/
+dcp-env/engines/ollama/macos-arm64/
+dcp-env/engines/ollama/windows-x64/
 
 # DCP runtime source checkouts and generated platform binaries
-platform/dcp-env/engines/llama.cpp/source/
-platform/dcp-env/engines/llama.cpp/macos-x64/
-platform/dcp-env/engines/llama.cpp/linux-x64/
-platform/dcp-env/engines/ollama/linux-x64/
+dcp-env/engines/llama.cpp/source/
+dcp-env/engines/llama.cpp/macos-x64/
+dcp-env/engines/llama.cpp/linux-x64/
+dcp-env/engines/ollama/linux-x64/
 
 # Local-only release signing material and temporary test harnesses
 DCP-KEYS/
 .tmp/
+
+# Generated build/test outputs in nested projects
+**/bin/
+**/obj/
+
+# DCP application-root layout
+/dist/
+/dcp-env/build/
+/dcp-env/runtime/
+/Models/**
+!/Models/README.md
+!/Models/**/.keep
+/archive/old-release-zips/
+/archive/legacy-userdata/
+
+# JavaScript package installation outputs
+**/node_modules/

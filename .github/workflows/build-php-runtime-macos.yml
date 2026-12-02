@@ -33,7 +33,7 @@ jobs:
         run: |
           python3 - <<'PY'
           import json, os
-          with open("platform/dcp-env/manifests/php-runtime.json", encoding="utf-8") as f:
+          with open("dcp-env/manifests/php-runtime.json", encoding="utf-8") as f:
               manifest = json.load(f)
           values = {
               "php_version": manifest["phpVersion"],
@@ -111,7 +111,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          cp "$GITHUB_WORKSPACE/platform/dcp-env/manifests/php-macos.craft.yml" "$SPC_DIR/craft.yml"
+          cp "$GITHUB_WORKSPACE/dcp-env/manifests/php-macos.craft.yml" "$SPC_DIR/craft.yml"
           cd "$SPC_DIR"
           bin/spc craft --debug
           test -x buildroot/bin/php
@@ -129,7 +129,7 @@ jobs:
           OUT="$RUNNER_TEMP/dcp-managed-php/$ARCH"
           mkdir -p "$OUT/bin" "$OUT/conf.d"
           cp "$SPC_DIR/buildroot/bin/php" "$OUT/bin/php"
-          cp "$GITHUB_WORKSPACE/platform/dcp-env/manifests/php-macos.ini" "$OUT/php.ini"
+          cp "$GITHUB_WORKSPACE/dcp-env/manifests/php-macos.ini" "$OUT/php.ini"
           chmod 0755 "$OUT/bin/php"
 
           PHPRC="$OUT/php.ini" PHP_INI_SCAN_DIR="$OUT/conf.d" "$OUT/bin/php" "$GITHUB_WORKSPACE/platform/scripts/verify-runtime.php"

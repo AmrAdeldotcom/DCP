@@ -33,7 +33,7 @@ jobs:
       - name: Verify package contents
         run: |
           set -euo pipefail
-          ROOT=platform/dist/linux
+          ROOT=dist/linux
           test -x "$ROOT/DCP"
           test -x "$ROOT/Run-DCP.sh"
           test -x "$ROOT/Install-DCP-Launcher.sh"
@@ -41,7 +41,7 @@ jobs:
           test -f "$ROOT/platform/public/router.php"
           test -f "$ROOT/platform/app/Core/Database.php"
           test -f "$ROOT/platform/app/Controllers/ApiController.php"
-          test -f "$ROOT/platform/dcp-env/manifests/php-runtime.json"
+          test -f "$ROOT/dcp-env/manifests/php-runtime.json"
           test -s "$ROOT/platform/version.json"
           PACKAGE_VERSION="$(php -r '$v=json_decode(file_get_contents($argv[1]),true); echo $v["version"] ?? "";' "$ROOT/platform/version.json")"
           SOURCE_VERSION="$(php -r '$c=require "platform/config/app.php"; echo $c["version"];')"
@@ -50,11 +50,12 @@ jobs:
           test "$PACKAGE_TAG" = "v$PACKAGE_VERSION"
           PACKAGE_REVISION="$(php -r '$v=json_decode(file_get_contents($argv[1]),true); echo $v["packageRevision"] ?? 0;' "$ROOT/platform/version.json")"
           test "$PACKAGE_REVISION" -ge 1
-          test -d "$ROOT/DCP-UserData/Linux/data"
-          test -d "$ROOT/DCP-UserData/Linux/storage"
-          test -f "$ROOT/DCP-UserData/README.txt"
-          test ! -f "$ROOT/DCP-UserData/Linux/storage/keys/master.key"
-          test ! -f "$ROOT/DCP-UserData/Linux/data/dcp.sqlite"
+          test -d "$ROOT/platform/UserData/Linux/data"
+          test -d "$ROOT/platform/UserData/Linux/storage"
+          test -f "$ROOT/platform/UserData/README.txt"
+          test ! -f "$ROOT/platform/UserData/Linux/storage/keys/master.key"
+          test ! -f "$ROOT/platform/UserData/Linux/data/dcp.sqlite"
+          test ! -e "$ROOT/DCP-UserData"
           bash -n "$ROOT/Run-DCP.sh" "$ROOT/Install-DCP-Launcher.sh" platform/Install-DCP-Online.sh
           if ldd "$ROOT/DCP" | grep -q 'not found'; then ldd "$ROOT/DCP"; exit 1; fi
       - name: Test Linux updater safety and rollback
@@ -63,10 +64,10 @@ jobs:
           php platform/tests/linux-updater-health.php
           python3 platform/tests/extract-linux-update.py
       - name: Smoke-test packaged Linux application
-        run: bash platform/tests/linux-package-smoke.sh platform/dist/linux
+        run: bash platform/tests/linux-package-smoke.sh dist/linux
       - name: Upload Linux x64 artifact
         uses: actions/upload-artifact@v4
         with:
           name: DCP-Linux-x64
-          path: platform/dist/linux/
+          path: dist/linux/
           if-no-files-found: error

@@ -1,15 +1,16 @@
 # DCP — Desktop Connector Platform
 
-The active product is the PHP + SQLite platform in `platform/`. The macOS desktop shell is `DCP.app`; Windows and Linux WebView wrapper sources are in `platform/wrappers/`.
+The active product is the PHP + SQLite platform in `platform/`. The macOS desktop shell is `DCP.app`; Windows and Linux WebView wrapper sources are in `launchers/wrappers/`.
 
 Start here:
+- `AI-AGENT-GUIDE.md` — product map, data flows, storage and AI-agent permission policy
 - `platform/README.md` — quick start
 - `platform/PROJECT-ARCHITECTURE.md` — architecture, database schema, plugins and API routes
 - `platform/INSTALL.md` — platform installation commands
 - `platform/USER-GUIDE.md` — user documentation
-- `platform/wrappers/README.md` — desktop builds
+- `launchers/wrappers/README.md` — desktop builds
 
-DCP runs its own PHP CLI server on `127.0.0.1:18765`, stores application data in its own SQLite database, and does not alter Apache, MySQL, PostgreSQL, Node.js, Python or C# services.
+DCP runs its own PHP CLI server on `127.0.0.1:60776`, stores application data in its own SQLite database, and does not alter Apache, MySQL, PostgreSQL, Node.js, Python or C# services.
 
 ## Install for end users (ZIP package, no Git required)
 
@@ -81,4 +82,8 @@ The desktop clients now support DCP Cloud account registration/sign-in, encrypte
 
 ## Local AI manager
 
-DCP detects the current device's OS, architecture, memory and graphics adapter, checks Ollama / llama.cpp availability, recommends a model and offers explicit engine installation and model downloads. Model licences apply; check free disk space before downloading large models.
+DCP bundles llama.cpp as its only managed local inference engine. It includes GGUF inference, Hugging Face model conversion tools, quantization, importance-matrix tools, model splitting/merging and training utilities where supported by upstream. Raw model folders, GGUF files, quantized outputs, adapters, datasets and Hugging Face cache stay under the root Models/<OS> folder, outside Platform. Existing system-wide Ollama installations and their model stores are left untouched and are not used by DCP Local AI.
+
+## Software license and brand policy
+
+DCP source code is distributed under the [MIT License](LICENSE). The MIT License does not grant rights to use the DCP or DiGiPL names, logos, wordmarks, icons, or official brand assets. Use of those marks is governed separately by the [DCP Trademark and Brand Policy](TRADEMARKS.md). That policy does not claim that any mark is registered.

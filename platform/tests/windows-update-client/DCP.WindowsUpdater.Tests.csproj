@@ -6,6 +6,6 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../../wrappers/windows/WindowsUpdateClient.cs" Link="WindowsUpdateClient.cs" />
+    <Compile Include="../../../launchers/wrappers/windows/WindowsUpdateClient.cs" Link="WindowsUpdateClient.cs" />
   </ItemGroup>
 </Project>

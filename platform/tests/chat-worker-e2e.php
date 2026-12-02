@@ -3,7 +3,8 @@ declare(strict_types=1);
 
 // Opt-in integration test: DCP_RUN_CHAT_WORKER_E2E=1 php platform/tests/chat-worker-e2e.php
 if(getenv('DCP_RUN_CHAT_WORKER_E2E')!=='1'){echo "SKIP: set DCP_RUN_CHAT_WORKER_E2E=1 to run the background worker integration test.\n";exit(0);}
-$platform=dirname(__DIR__);$socket=stream_socket_server('tcp://127.0.0.1:0',$errno,$errstr);if(!$socket)throw new RuntimeException($errstr);$address=stream_socket_get_name($socket,false);fclose($socket);$port=(int)substr(strrchr($address,':'),1);
+$platform=dirname(__DIR__);
+require_once $platform.'/bootstrap/autoload.php';$socket=stream_socket_server('tcp://127.0.0.1:0',$errno,$errstr);if(!$socket)throw new RuntimeException($errstr);$address=stream_socket_get_name($socket,false);fclose($socket);$port=(int)substr(strrchr($address,':'),1);
 $userData=sys_get_temp_dir().'/dcp-chat-worker-e2e-'.bin2hex(random_bytes(6));if(!mkdir($userData,0700,true))throw new RuntimeException('Cannot create isolated worker test data directory.');putenv('DCP_USER_DATA_DIR='.$userData);putenv('DCP_MODE=desktop');$config=require $platform.'/config/app.php';
 require $platform.'/app/Core/Database.php';require $platform.'/app/Core/Crypto.php';require $platform.'/app/Core/PluginManager.php';require $platform.'/app/Core/ProviderAdapter.php';require $platform.'/app/Core/ToolCallingProviderAdapter.php';require $platform.'/app/Core/ProviderToolCallResult.php';require $platform.'/app/Services/ProviderService.php';require $platform.'/app/Services/ChatJobService.php';
 $mockLog=$userData.'/mock-provider.log';$server=proc_open([PHP_BINARY,'-S','127.0.0.1:'.$port,$platform.'/tests/mock-provider-router.php'],[0=>['pipe','r'],1=>['file',$mockLog,'a'],2=>['file',$mockLog,'a']],$pipes,$platform);if(!is_resource($server))throw new RuntimeException('Could not start mock provider server.');if(isset($pipes[0])&&is_resource($pipes[0]))fclose($pipes[0]);

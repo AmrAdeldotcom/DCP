@@ -36,10 +36,18 @@ final class DcpMacOSUpdater
         'DCP-macOS-AppleSilicon-update-v3.json.sig',
     ];
 
+    private static function userDataRelativePath(string $root, string $suffix = ''): string
+    {
+        $new = 'platform/UserData/macOS';
+        $legacy = 'DCP-UserData/macOS';
+        $base = is_dir($root . '/' . $new) || !is_dir($root . '/' . $legacy) ? $new : $legacy;
+        return $base . ($suffix !== '' ? '/' . ltrim($suffix, '/') : '');
+    }
+
     private static function log(string $message): void
     {
         $root = getenv('DCP_INSTALL_ROOT') ?: '';
-        $userData = $root !== '' ? $root . '/DCP-UserData/macOS/storage/logs' : sys_get_temp_dir();
+        $userData = $root !== '' ? $root . '/' . self::userDataRelativePath($root, 'storage/logs') : sys_get_temp_dir();
         if (!is_dir($userData)) @mkdir($userData, 0700, true);
         @file_put_contents($userData . '/updater.log', '[' . gmdate('c') . '] ' . $message . PHP_EOL, FILE_APPEND | LOCK_EX);
     }
@@ -57,6 +65,7 @@ final class DcpMacOSUpdater
         }
         $lower = strtolower($path);
         if ($lower === 'dcp-userdata' || str_starts_with($lower, 'dcp-userdata/') ||
+            $lower === 'platform/userdata' || str_starts_with($lower, 'platform/userdata/') ||
             preg_match('#^platform/(data|storage)(/|$)#', $lower) ||
             preg_match('#(^|/)\.env($|\.(?!example$))#', $lower)) {
             throw new RuntimeException('DCP update path attempts to modify protected user data: ' . $path);
@@ -79,7 +88,8 @@ final class DcpMacOSUpdater
     private static function isUserDataPath(string $path): bool
     {
         $lower = strtolower($path);
-        return $lower === 'dcp-userdata' || str_starts_with($lower, 'dcp-userdata/');
+        return $lower === 'dcp-userdata' || str_starts_with($lower, 'dcp-userdata/')
+            || $lower === 'platform/userdata' || str_starts_with($lower, 'platform/userdata/');
     }
 
     private static function officialAssetUrl(string $tag, string $name): string
@@ -410,6 +420,9 @@ final class DcpMacOSUpdater
 
     private static function checkUpdate(string $root, string $currentVersion, int $currentRevision, ?array $verifiedRelease = null): array
     {
+        $localManifestPath = $root . '/platform/version.json';
+        $localManifest = is_file($localManifestPath) ? json_decode((string)file_get_contents($localManifestPath), true) : null;
+        if (stripos($currentVersion, '-beta.') !== false || (is_array($localManifest) && (($localManifest['channel'] ?? '') === 'beta' || str_contains((string)($localManifest['version'] ?? ''), '-beta.')))) return ['available' => false, 'message' => 'Automatic GitHub updates are disabled for DCP beta test builds.'];
         $release = $verifiedRelease ?? self::verifyRelease($root);
         if ($release === []) return ['available' => false, 'message' => 'No complete synchronized signed DCP release is available.'];
         $manifest = $release['manifest'];
@@ -419,7 +432,7 @@ final class DcpMacOSUpdater
             (self::compareVersions($latestVersion, $currentVersion) === 0 && $latestRevision <= $currentRevision)) {
             return ['available' => false, 'message' => 'DCP is already current.'];
         }
-        $failurePath = $root . '/DCP-UserData/macOS/storage/updates/last-failed-release.json';
+        $failurePath = $root . '/' . self::userDataRelativePath($root, 'storage/updates/last-failed-release.json');
         if (is_file($failurePath)) {
             $failure = json_decode((string)file_get_contents($failurePath), true);
             if (is_array($failure) && ($failure['tag'] ?? null) === $release['tag'] &&
@@ -580,7 +593,7 @@ final class DcpMacOSUpdater
     {
         return self::assertNoSymlinkPath(
             $root,
-            'DCP-UserData/macOS/storage/updates/pending/' . hash('sha256', $tag)
+            self::userDataRelativePath($root, 'storage/updates/pending/' . hash('sha256', $tag))
         );
     }
 
@@ -726,13 +739,13 @@ final class DcpMacOSUpdater
 
     private static function snapshotCriticalData(string $root, string $backupRoot): array
     {
-        $userData = $root . '/DCP-UserData/macOS';
+        $userDataRelative = self::userDataRelativePath($root);
         $paths = [
-            'DCP-UserData/macOS/data/dcp.sqlite',
-            'DCP-UserData/macOS/data/dcp.sqlite-wal',
-            'DCP-UserData/macOS/data/dcp.sqlite-shm',
-            'DCP-UserData/macOS/data/dcp.sqlite-journal',
-            'DCP-UserData/macOS/storage/keys/master.key',
+            $userDataRelative . '/data/dcp.sqlite',
+            $userDataRelative . '/data/dcp.sqlite-wal',
+            $userDataRelative . '/data/dcp.sqlite-shm',
+            $userDataRelative . '/data/dcp.sqlite-journal',
+            $userDataRelative . '/storage/keys/master.key',
         ];
         $snapshots = [];
         $criticalRoot = $backupRoot . '/critical-data';
@@ -773,7 +786,7 @@ final class DcpMacOSUpdater
     public static function applyTransaction(string $root, array $package, string $workRoot, bool $nativeChecks = true, ?callable $healthCheck = null): string
     {
         $root = realpath($root) ?: throw new RuntimeException('DCP installation root is missing.');
-        $userData = $root . '/DCP-UserData/macOS';
+        $userData = $root . '/' . self::userDataRelativePath($root);
         $transaction = new DcpLinuxUpdateTransaction($root, $userData);
         $strategy = (string)($package['strategy'] ?? 'delta');
         $manifest = $package['manifest'] ?? [];
@@ -824,7 +837,7 @@ final class DcpMacOSUpdater
 
     private static function acquireUpdateLock(string $root)
     {
-        $updates = self::assertNoSymlinkPath($root, 'DCP-UserData/macOS/storage/updates');
+        $updates = self::assertNoSymlinkPath($root, self::userDataRelativePath($root, 'storage/updates'));
         if (!is_dir($updates) && !mkdir($updates, 0700, true) && !is_dir($updates)) throw new RuntimeException('Could not create DCP macOS updater state directory.');
         if (is_link($updates)) throw new RuntimeException('DCP macOS updater state directory may not be a symlink.');
         $path = $updates . '/updater.lock';
@@ -846,7 +859,7 @@ final class DcpMacOSUpdater
 
     private static function updaterStatePath(string $root): string
     {
-        return self::assertNoSymlinkPath($root, 'DCP-UserData/macOS/storage/updates/updater-state.json');
+        return self::assertNoSymlinkPath($root, self::userDataRelativePath($root, 'storage/updates/updater-state.json'));
     }
 
     private static function writeUpdaterState(string $root, string $phase, ?string $releaseTag = null): void
@@ -999,7 +1012,7 @@ final class DcpMacOSUpdater
         }
         try {
             self::assertNoRunningDcpProcesses($requestedRoot, $ignorePid);
-            $transaction = new DcpLinuxUpdateTransaction($root, $root . '/DCP-UserData/macOS');
+            $transaction = new DcpLinuxUpdateTransaction($root, $root . '/' . self::userDataRelativePath($root));
             $state = self::readUpdaterState($root);
             if (!$transaction->hasIncompleteTransactions()) {
                 if ($nativeChecks && ($state['phase'] ?? '') === 'recovery-required') {
@@ -1047,7 +1060,7 @@ final class DcpMacOSUpdater
         // runtime-pid.txt is a hint, not the source of truth: an app can fail
         // before writing it. Enumerate only processes whose argv[0] is the exact
         // DCP.app executable under this installation root.
-        self::assertNoSymlinkPath($root, 'DCP-UserData/macOS/storage/runtime-pid.txt');
+        self::assertNoSymlinkPath($root, self::userDataRelativePath($root, 'storage/runtime-pid.txt'));
         $output = shell_exec('/bin/ps -axo pid=,args=');
         if (!is_string($output) || $output === '') throw new RuntimeException('Could not inspect macOS processes; refusing to mutate DCP files.');
         $expectedPaths = array_map(
@@ -1109,15 +1122,15 @@ final class DcpMacOSUpdater
 
     private static function isDcpAppRunning(string $root): bool
     {
-        $pidFile = self::assertNoSymlinkPath($root, 'DCP-UserData/macOS/storage/runtime-pid.txt');
+        $pidFile = self::assertNoSymlinkPath($root, self::userDataRelativePath($root, 'storage/runtime-pid.txt'));
         $pid = is_file($pidFile) ? (int)trim((string)file_get_contents($pidFile)) : 0;
         return self::processMatchesDcpApp($pid, $root);
     }
 
     private static function waitForHealthyApi(string $root, int $attempts, int $sleepMicros): bool
     {
-        $portFile = self::assertNoSymlinkPath($root, 'DCP-UserData/macOS/storage/runtime-port.txt');
-        $pidFile = self::assertNoSymlinkPath($root, 'DCP-UserData/macOS/storage/runtime-pid.txt');
+        $portFile = self::assertNoSymlinkPath($root, self::userDataRelativePath($root, 'storage/runtime-port.txt'));
+        $pidFile = self::assertNoSymlinkPath($root, self::userDataRelativePath($root, 'storage/runtime-pid.txt'));
         for ($attempt = 0; $attempt < $attempts; $attempt++) {
             $pid = is_file($pidFile) ? (int)trim((string)file_get_contents($pidFile)) : 0;
             if ($pid > 1 && self::processMatchesDcpApp($pid, $root) && is_file($portFile)) {
@@ -1155,9 +1168,9 @@ final class DcpMacOSUpdater
             self::writeUpdaterState($root, 'waiting-for-app-exit');
             self::waitForAppExit($pid, $requestedRoot);
             self::assertNoRunningDcpProcesses($requestedRoot, 0);
-            $userData = $root . '/DCP-UserData/macOS';
-            @unlink(self::assertNoSymlinkPath($root, 'DCP-UserData/macOS/storage/runtime-port.txt'));
-            @unlink(self::assertNoSymlinkPath($root, 'DCP-UserData/macOS/storage/runtime-pid.txt'));
+            $userData = $root . '/' . self::userDataRelativePath($root);
+            @unlink(self::assertNoSymlinkPath($root, self::userDataRelativePath($root, 'storage/runtime-port.txt')));
+            @unlink(self::assertNoSymlinkPath($root, self::userDataRelativePath($root, 'storage/runtime-pid.txt')));
             $release = self::verifyRelease($root);
             if ($release === []) {
                 self::writeUpdaterState($root, 'health-check');
@@ -1186,7 +1199,7 @@ final class DcpMacOSUpdater
                 try { self::writeUpdaterState($root, 'recovery-required', is_array($release) ? $release['tag'] : null); } catch (Throwable) {}
             }
             if (is_array($release)) {
-                $failureDirectory = $root . '/DCP-UserData/macOS/storage/updates';
+                $failureDirectory = $root . '/' . self::userDataRelativePath($root, 'storage/updates');
                 if (!is_dir($failureDirectory)) @mkdir($failureDirectory, 0700, true);
                 @file_put_contents($failureDirectory . '/last-failed-release.json', json_encode(['tag' => $release['tag'], 'time' => time()], JSON_UNESCAPED_SLASHES) . PHP_EOL, LOCK_EX);
             }

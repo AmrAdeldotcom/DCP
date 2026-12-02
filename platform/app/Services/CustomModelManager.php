@@ -5,7 +5,7 @@ trait CustomModelManager
 {
     private function customModelDirectory(): string
     {
-        return rtrim($this->llamaCacheDirectory(), '/\\') . DIRECTORY_SEPARATOR . 'custom';
+        return rtrim($this->downloadsModelDirectory('llama.cpp'), '/\\') . DIRECTORY_SEPARATOR . 'custom';
     }
 
     private function customModelManifestPath(): string
@@ -15,7 +15,7 @@ trait CustomModelManager
 
     private function legacyCustomModelDirectory(): string
     {
-        return $this->storage . '/models/gguf';
+        return $this->storage . '/models/gguf'; // Legacy migration source only; new models live at the DCP root.
     }
 
     private function migrateLegacyCustomModels(): void
@@ -28,7 +28,7 @@ trait CustomModelManager
         $models = json_decode((string)file_get_contents($legacyManifest), true);
         if (!is_array($models) || !array_is_list($models)) throw new RuntimeException('Legacy GGUF model manifest is invalid.');
         $targetDir = $this->customModelDirectory();
-        if (!is_dir($targetDir) && !mkdir($targetDir, 0700, true) && !is_dir($targetDir)) throw new RuntimeException('Could not create the Downloads-backed custom GGUF directory.');
+        if (!is_dir($targetDir) && !mkdir($targetDir, 0700, true) && !is_dir($targetDir)) throw new RuntimeException('Could not create the DCP-local custom GGUF directory.');
         $legacyPrefix = rtrim(realpath($legacyDir) ?: $legacyDir, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR;
         foreach ($models as $entry) {
             if (!is_array($entry)) throw new RuntimeException('Legacy GGUF model entry is invalid.');
@@ -40,7 +40,7 @@ trait CustomModelManager
             $sourceReal = realpath($source);
             if ($sourceReal === false || !str_starts_with($sourceReal, $legacyPrefix) || !is_file($sourceReal) || !hash_equals($sha, (string)hash_file('sha256', $sourceReal))) throw new RuntimeException('Legacy GGUF model failed its SHA-256 verification.');
             $target = $targetDir . DIRECTORY_SEPARATOR . $file;
-            if (is_link($target)) throw new RuntimeException('Downloads GGUF destination cannot be a symlink.');
+            if (is_link($target)) throw new RuntimeException('DCP GGUF destination cannot be a symlink.');
             if (is_file($target)) {
                 if (!hash_equals($sha, (string)hash_file('sha256', $target))) throw new RuntimeException('A different GGUF already exists in Downloads; legacy model was not overwritten.');
                 continue;
@@ -96,6 +96,28 @@ trait CustomModelManager
         return $name;
     }
 
+    private function customModelFilePath(array $entry): string
+    {
+        $sha = strtolower((string)($entry['sha256'] ?? ''));
+        if (!preg_match('/^[a-f0-9]{64}$/', $sha)) throw new RuntimeException('Custom GGUF manifest checksum is invalid.');
+        if (!empty($entry['external_path'])) {
+            $source = (string)$entry['external_path'];
+            if (is_link($source)) throw new RuntimeException('Linked GGUF source cannot be a symlink.');
+            $path = realpath($source);
+            if ($path === false || !is_file($path) || !hash_equals($sha, (string)hash_file('sha256', $path))) throw new RuntimeException('Linked GGUF source is missing or its SHA-256 changed.');
+            return $path;
+        }
+        $file = (string)($entry['file'] ?? '');
+        if ($file === '' || basename($file) !== $file) throw new RuntimeException('Custom GGUF manifest contains an unsafe file path.');
+        $dir = $this->customModelDirectory();
+        $candidate = $dir . DIRECTORY_SEPARATOR . $file;
+        if (is_link($candidate)) throw new RuntimeException('Imported GGUF file cannot be a symlink.');
+        $path = realpath($candidate);
+        $prefix = rtrim(realpath($dir) ?: $dir, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR;
+        if ($path === false || !str_starts_with($path, $prefix) || !is_file($path) || !hash_equals($sha, (string)hash_file('sha256', $path))) throw new RuntimeException('Imported GGUF file is missing or failed its stored SHA-256 check.');
+        return $path;
+    }
+
     private function customModelById(string $id, array $models): array
     {
         if (!preg_match('/^[a-z0-9][a-z0-9-]{2,63}$/', $id)) throw new InvalidArgumentException('Invalid custom model id.');
@@ -135,33 +157,20 @@ trait CustomModelManager
     public function customModels(): array
     {
         $models = $this->readCustomModels();
-        $ollama = $this->ollama();
-        $installed = array_map(static fn($m) => (string)($m['id'] ?? ''), $ollama['models']);
         foreach ($models as &$model) {
-            // Give the supplied Qwen3 starter a stable catalogue identity even when
-            // older uploads were named after PHP's temporary upload file.
             if (hash_equals('ac2d97712095a558e31573f62f466a3f9d93990898b0ec79d7c974c1780d524a', strtolower((string)($model['sha256'] ?? '')))) {
                 $model['name'] = 'Qwen3 0.6B · GGUF Q4_K_M';
             }
-            $name = (string)($model['ollama_name'] ?? '');
-            $model['ollama_installed'] = $name !== '' && (in_array($name, $installed, true) || in_array($name . ':latest', $installed, true));
-            if ($model['ollama_installed']) {
-                $model['ollama_status'] = 'ready';
-                $model['ollama_pid'] = 0;
-                $model['ollama_started_at'] = null;
-            } elseif (($model['ollama_status'] ?? '') === 'creating' && !$this->customPidRunning((int)($model['ollama_pid'] ?? 0), $name)) {
-                // Ollama can finish `create` before /api/tags exposes its new manifest.
-                // Keep the UI in its verifying state briefly instead of reporting a false failure.
-                $startedAt = strtotime((string)($model['ollama_started_at'] ?? $model['created_at'] ?? ''));
-                if ($startedAt === false || time() - $startedAt > 120) $model['ollama_status'] = 'failed';
-            }
+            $model['ollama_installed'] = false;
+            $model['ollama_status'] = 'disabled';
+            $model['external'] = false;
             $model['path'] = null;
         }
         unset($model);
         return $models;
     }
 
-    public function importGguf(string $sourcePath, string $displayName = '', string $originalFilename = ''): array
+    public function importGguf(string $sourcePath, string $displayName = '', string $originalFilename = '', bool $linkExternal = false): array
     {
         @set_time_limit(0);
         $source = realpath($sourcePath);
@@ -184,26 +193,43 @@ trait CustomModelManager
         $slug = $this->customModelSlug($baseName);
         $id = $slug . '-' . substr($sha, 0, 12);
         $models = $this->readCustomModels();
-        foreach ($models as $existing) if (($existing['id'] ?? '') === $id) throw new RuntimeException('This GGUF file is already imported.');
+        foreach ($models as $index => $existing) if (($existing['id'] ?? '') === $id || ($linkExternal && hash_equals(strtolower((string)($existing['sha256'] ?? '')), strtolower($sha)))) {
+            if (!$linkExternal) throw new RuntimeException('This GGUF file is already imported.');
+            // The same GGUF may have been copied by an earlier import. Switch its registry entry
+            // to the original verified source and remove only the redundant, checksum-identical copy.
+            $oldPath = $this->customModelFilePath($existing);
+            if (empty($existing['external_path']) && is_file($oldPath) && !unlink($oldPath)) throw new RuntimeException('Could not remove the redundant private copy after verifying the original GGUF.');
+            $existing['file'] = basename($source);
+            $existing['external_path'] = $source;
+            $existing['external'] = true;
+            $existing['size'] = (int)$size;
+            $models[$index] = $existing;
+            $this->writeCustomModels($models);
+            return $existing;
+        }
         $dir = $this->customModelDirectory();
         if (!is_dir($dir) && !mkdir($dir, 0700, true) && !is_dir($dir)) throw new RuntimeException('Could not create the private GGUF model directory.');
         if (is_link($dir)) throw new RuntimeException('The custom GGUF model directory cannot be a symlink.');
-        $targetName = $id . '.gguf';
+        $targetName = $linkExternal ? basename($source) : $id . '.gguf';
         $target = $dir . DIRECTORY_SEPARATOR . $targetName;
-        if (file_exists($target) || is_link($target)) throw new RuntimeException('A file already exists at the custom model destination.');
-        $tmp = $target . '.tmp-' . bin2hex(random_bytes(4));
-        if (!copy($source, $tmp)) throw new RuntimeException('Could not copy the GGUF file into the Downloads model directory.');
-        if (filesize($tmp) !== $size || !hash_equals($sha, (string)hash_file('sha256', $tmp))) {
-            @unlink($tmp);
-            throw new RuntimeException('Imported GGUF failed size or SHA-256 verification.');
+        if (!$linkExternal) {
+            if (file_exists($target) || is_link($target)) throw new RuntimeException('A file already exists at the custom model destination.');
+            $tmp = $target . '.tmp-' . bin2hex(random_bytes(4));
+            if (!copy($source, $tmp)) throw new RuntimeException('Could not copy the GGUF file into the Downloads model directory.');
+            if (filesize($tmp) !== $size || !hash_equals($sha, (string)hash_file('sha256', $tmp))) {
+                @unlink($tmp);
+                throw new RuntimeException('Imported GGUF failed size or SHA-256 verification.');
+            }
+            @chmod($tmp, 0600);
+            if (!rename($tmp, $target)) { @unlink($tmp); throw new RuntimeException('Could not finalize the imported GGUF file.'); }
+            @chmod($target, 0600);
         }
-        @chmod($tmp, 0600);
-        if (!rename($tmp, $target)) { @unlink($tmp); throw new RuntimeException('Could not finalize the imported GGUF file.'); }
-        @chmod($target, 0600);
         $entry = [
             'id' => $id,
             'name' => $baseName,
             'file' => $targetName,
+            'external_path' => $linkExternal ? $source : null,
+            'external' => $linkExternal,
             'size' => (int)$size,
             'sha256' => $sha,
             'created_at' => date(DATE_ATOM),
@@ -232,13 +258,7 @@ trait CustomModelManager
             return ['ok' => true, 'already_installed' => true, 'id' => $id, 'ollama_name' => $name];
         }
         $dir = $this->customModelDirectory();
-        $file = (string)($entry['file'] ?? '');
-        if ($file === '' || basename($file) !== $file) throw new RuntimeException('Custom GGUF manifest contains an unsafe file path.');
-        $candidate = $dir . DIRECTORY_SEPARATOR . $file;
-        if (is_link($candidate)) throw new RuntimeException('Imported GGUF file cannot be a symlink.');
-        $path = realpath($candidate);
-        $prefix = rtrim(realpath($dir) ?: $dir, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR;
-        if ($path === false || !str_starts_with($path, $prefix) || !is_file($path)) throw new RuntimeException('Imported GGUF file is missing or outside the Downloads model directory.');
+        $path = $this->customModelFilePath($entry);
         $modelfile = $dir . DIRECTORY_SEPARATOR . $id . '.Modelfile';
         $modelPath = str_replace('\\', '/', $path);
         $modelfileText = 'FROM "' . str_replace('"', '\\"', $modelPath) . '"' . PHP_EOL;
@@ -276,36 +296,18 @@ trait CustomModelManager
         $models = $this->readCustomModels();
         $entry = $this->customModelById($id, $models);
         if (($entry['ollama_status'] ?? '') === 'creating' && $this->customPidRunning((int)($entry['ollama_pid'] ?? 0), (string)($entry['ollama_name'] ?? ''))) {
-            throw new RuntimeException('Wait for Ollama model creation to finish before deleting this GGUF.');
-        }
-        $name = (string)($entry['ollama_name'] ?? '');
-        if ($name !== '') {
-            $status = $this->ollama();
-            if (!$status['online']) throw new RuntimeException('Start Ollama before deleting a linked custom model.');
-            $installed = array_map(static fn($m) => (string)($m['id'] ?? ''), $status['models']);
-            if (in_array($name, $installed, true) || in_array($name . ':latest', $installed, true)) {
-                $ch = curl_init('http://127.0.0.1:11434/api/delete');
-                curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_CUSTOMREQUEST => 'DELETE', CURLOPT_HTTPHEADER => ['Content-Type: application/json'], CURLOPT_POSTFIELDS => json_encode(['name' => $name]), CURLOPT_CONNECTTIMEOUT => 3, CURLOPT_TIMEOUT => 60]);
-                $raw = curl_exec($ch);
-                $code = (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
-                $error = curl_error($ch);
-                curl_close($ch);
-                if ($raw === false || $code < 200 || $code >= 300) throw new RuntimeException('Could not remove the linked Ollama model: ' . $error);
-            }
+            throw new RuntimeException('A legacy model conversion process is still using this GGUF. Wait for it to finish before deleting the DCP copy.');
         }
         $dir = $this->customModelDirectory();
-        $file = (string)($entry['file'] ?? '');
-        if ($file === '' || basename($file) !== $file) throw new RuntimeException('Custom GGUF manifest contains an unsafe file path.');
-        $candidate = $dir . DIRECTORY_SEPARATOR . $file;
-        if (is_link($candidate)) throw new RuntimeException('Imported GGUF file cannot be a symlink.');
-        $path = realpath($candidate);
-        $prefix = rtrim(realpath($dir) ?: $dir, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR;
-        if ($path === false || !str_starts_with($path, $prefix) || !is_file($path)) throw new RuntimeException('Imported GGUF file is missing or outside the Downloads model directory.');
-        if (!unlink($path)) throw new RuntimeException('Could not delete the imported GGUF file.');
+        if (empty($entry['external_path'])) {
+            $path = $this->customModelFilePath($entry);
+            if (!unlink($path)) throw new RuntimeException('Could not delete the imported GGUF file from DCP storage.');
+        }
         $modelfile = $dir . DIRECTORY_SEPARATOR . $id . '.Modelfile';
         if (is_file($modelfile) && !is_link($modelfile)) @unlink($modelfile);
         $models = array_values(array_filter($models, static fn($m) => ($m['id'] ?? '') !== $id));
         $this->writeCustomModels($models);
-        return ['ok' => true, 'deleted' => true, 'id' => $id];
+        return ['ok' => true, 'deleted' => true, 'id' => $id, 'removed_from' => 'DCP model store'];
     }
+
 }

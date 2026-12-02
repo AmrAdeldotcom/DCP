@@ -63,6 +63,10 @@ try { WindowsUpdateClient.ValidateUpdatePath("DCP-UserData/Windows/data/dcp.sqli
 catch (InvalidOperationException) { unsafeRejected = true; }
 Check(unsafeRejected, "Windows update paths cannot target user databases or keys");
 unsafeRejected = false;
+try { WindowsUpdateClient.ValidateUpdatePath("platform/UserData/Windows/data/dcp.sqlite"); }
+catch (InvalidOperationException) { unsafeRejected = true; }
+Check(unsafeRejected, "Windows update paths cannot target in-platform user databases or keys");
+unsafeRejected = false;
 try { WindowsUpdateClient.ValidateUpdatePath("platform/../../outside.txt"); }
 catch (InvalidOperationException) { unsafeRejected = true; }
 Check(unsafeRejected, "Windows update paths reject traversal segments");
@@ -73,6 +77,11 @@ using var badDeletion = JsonDocument.Parse(manifest.RootElement.GetRawText().Rep
 var userDataRejected = false;
 try { WindowsUpdateClient.ValidateManifest(badDeletion.RootElement, "windows", "x64", tag, assets); }
 catch (InvalidOperationException) { userDataRejected = true; }
-Check(userDataRejected, "signed full-package deletion lists cannot target user data");
+Check(userDataRejected, "signed full-package deletion lists cannot target legacy user data");
+using var badNewDeletion = JsonDocument.Parse(manifest.RootElement.GetRawText().Replace("platform/app/obsolete.txt", "platform/UserData/Windows/data/dcp.sqlite", StringComparison.Ordinal));
+userDataRejected = false;
+try { WindowsUpdateClient.ValidateManifest(badNewDeletion.RootElement, "windows", "x64", tag, assets); }
+catch (InvalidOperationException) { userDataRejected = true; }
+Check(userDataRejected, "signed full-package deletion lists cannot target in-platform user data");
 
 Console.WriteLine("ALL WINDOWS UPDATE CLIENT CONTRACT TESTS PASSED");

@@ -54,13 +54,13 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: ${{ matrix.engine_artifact }}
-          path: platform/dcp-env/engines/llama.cpp/${{ matrix.runtime_dir }}
+          path: dcp-env/engines/llama.cpp/${{ matrix.runtime_dir }}
 
       - name: Restore engine executable mode and verify native architecture
         shell: bash
         run: |
           set -euo pipefail
-          RUNTIME="platform/dcp-env/engines/llama.cpp/${{ matrix.runtime_dir }}"
+          RUNTIME="dcp-env/engines/llama.cpp/${{ matrix.runtime_dir }}"
           test -s "$RUNTIME/llama-server"
           chmod 0755 "$RUNTIME/llama-server"
           test -x "$RUNTIME/llama-server"
@@ -79,7 +79,7 @@ jobs:
           test -s "$ARCHIVE"
           test -s "$CHECKSUM"
           (cd "$(dirname "$ARCHIVE")" && shasum -a 256 -c "$(basename "$CHECKSUM")")
-          TARGET="platform/dcp-env/runtime/php/$ARCH"
+          TARGET="dcp-env/runtime/php/$ARCH"
           mkdir -p "$TARGET"
           tar -xzf "$ARCHIVE" -C "$TARGET"
           test -x "$TARGET/bin/php"
@@ -103,7 +103,7 @@ jobs:
           DCP_MACOS_ARCH: ${{ matrix.arch }}
         run: |
           set -euo pipefail
-          chmod +x platform/scripts/*.sh platform/wrappers/build-macos.sh
+          chmod +x platform/scripts/*.sh launchers/wrappers/build-macos.sh
           APP_VERSION="${GITHUB_REF_NAME#v}"
           APP_BUILD="$(python3 -c 'import re,sys; m=re.search(r"-(?:alpha|beta)\.(\d+)$",sys.argv[1]); print(m.group(1) if m else "1")' "$APP_VERSION")"
           python3 - "$APP_VERSION" "$GITHUB_REF_NAME" "$APP_BUILD" <<'PYMETA'
@@ -137,38 +137,41 @@ jobs:
           OUT="$GITHUB_WORKSPACE/${{ matrix.package }}"
           RUNTIME_DIR="${{ matrix.runtime_dir }}"
           rm -rf "$STAGE"
-          mkdir -p "$STAGE/DCP-UserData/macOS/data" "$STAGE/DCP-UserData/macOS/storage"
-          cat > "$STAGE/DCP-UserData/README.txt" <<'NOTICE'
-          DCP user data is device-local. macOS databases, encryption keys, logs, models and workspaces are stored under DCP-UserData/macOS. Never upload this directory.
+          mkdir -p "$STAGE/platform/UserData/macOS/data" "$STAGE/platform/UserData/macOS/storage"
+          cat > "$STAGE/platform/UserData/README.txt" <<'NOTICE'
+          DCP user data is device-local. macOS databases, encryption keys, logs, models and workspaces are stored under platform/UserData/macOS. Never upload this directory.
           NOTICE
           ditto DCP.app "$STAGE/DCP.app"
           rsync -a platform/ "$STAGE/platform/" \
-            --exclude '/data/***' --exclude '/storage/***' --exclude '/dist/***' \
+            --exclude '/UserData/***' --exclude '/data/***' --exclude '/storage/***' --exclude '/dist/***' \
             --exclude '/wrappers/***' --exclude '/tests/***' --exclude '/.env' --exclude '/.env.*' \
             --exclude '/vendor/***' --exclude '/dcp-env/build/***' \
             --exclude '/dcp-env/engines/llama.cpp/source/***' \
             --exclude '/dcp-env/engines/llama.cpp/macos-*/*'
-          ENGINE_SOURCE="platform/dcp-env/engines/llama.cpp/$RUNTIME_DIR"
-          ENGINE_STAGE="$STAGE/platform/dcp-env/engines/llama.cpp/$RUNTIME_DIR"
+          ENGINE_SOURCE="dcp-env/engines/llama.cpp/$RUNTIME_DIR"
+          ENGINE_STAGE="$STAGE/dcp-env/engines/llama.cpp/$RUNTIME_DIR"
           mkdir -p "$ENGINE_STAGE"
           cp -R "$ENGINE_SOURCE/." "$ENGINE_STAGE/"
+          test -s "$STAGE/platform/AI-AGENT-GUIDE.md"
           chmod 0755 "$ENGINE_STAGE/llama-server"
           file "$ENGINE_STAGE/llama-server" | grep -F "${{ matrix.arch }}"
-          PHP_ROOT="$STAGE/platform/dcp-env/runtime/php/${{ matrix.php_arch }}"
+          PHP_ROOT="$STAGE/dcp-env/runtime/php/${{ matrix.php_arch }}"
           test -x "$PHP_ROOT/bin/php"
           EXPECTED="$(tr -d '[:space:]' < "$PHP_ROOT/php.sha256")"
           ACTUAL="$(shasum -a 256 "$PHP_ROOT/bin/php" | awk '{print $1}')"
           test "$ACTUAL" = "$EXPECTED"
           PHPRC="$PHP_ROOT/php.ini" PHP_INI_SCAN_DIR="$PHP_ROOT/conf.d" "$PHP_ROOT/bin/php" "$STAGE/platform/scripts/verify-runtime.php"
-          touch "$STAGE/DCP-UserData/macOS/data/.gitkeep" "$STAGE/DCP-UserData/macOS/storage/.gitkeep"
+          touch "$STAGE/platform/UserData/macOS/data/.keep" "$STAGE/platform/UserData/macOS/storage/.keep"
           STAGE_VERSION="$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1], encoding="utf-8"))["version"])' "$STAGE/platform/version.json")"
           BUNDLE_VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$STAGE/DCP.app/Contents/Info.plist")"
           test "$STAGE_VERSION" = "$BUNDLE_VERSION"
-          (cd "$STAGE" && zip -qry "$OUT" DCP.app platform DCP-UserData)
+          (cd "$STAGE" && zip -qry "$OUT" DCP.app platform)
           test -s "$OUT"
-          unzip -Z1 "$OUT" | grep -F "platform/dcp-env/engines/llama.cpp/$RUNTIME_DIR/llama-server"
-          unzip -Z1 "$OUT" | grep -F "platform/dcp-env/runtime/php/${{ matrix.php_arch }}/bin/php"
-          if unzip -Z1 "$OUT" | grep -E 'storage/keys/master\.key$|data/dcp\.sqlite$'; then
+          unzip -Z1 "$OUT" | grep -F "platform/AI-AGENT-GUIDE.md"
+          unzip -Z1 "$OUT" | grep -F "dcp-env/engines/llama.cpp/$RUNTIME_DIR/llama-server"
+          unzip -Z1 "$OUT" | grep -F "dcp-env/runtime/php/${{ matrix.php_arch }}/bin/php"
+          PACKAGE_LIST="$(unzip -Z1 "$OUT")"
+          if printf '%s\n' "$PACKAGE_LIST" | grep -Ei '(^|/)DCP-UserData/|(^|/)platform/UserData/.*(master\.key$|dcp\.sqlite(-wal|-shm)?$)|(^|/)storage/keys/master\.key$|(^|/)data/dcp\.sqlite(-wal|-shm)?$'; then
             echo "Private user data leaked into package." >&2
             exit 1
           fi

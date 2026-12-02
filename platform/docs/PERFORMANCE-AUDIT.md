@@ -6,7 +6,7 @@ Mode: initial read-only audit, using the supplied Speed Engineer skill. No Redis
 - PHP 8.2+ local PHP CLI application, PDO SQLite, raw SQL, cURL and libsodium.
 - Vanilla JavaScript/CSS, local Bootstrap assets, WebView wrappers (WKWebView, WebView2; Linux deferred).
 - SQLite growth tables: chat_messages, tasks, audit_log, notifications, mail_messages, reports.
-- Local engines: Ollama HTTP API and llama.cpp OpenAI-compatible server.
+- Primary local engine: DCP-bundled llama.cpp OpenAI-compatible server. Legacy Ollama adapters remain isolated for backward compatibility and are not exposed as a DCP Local AI engine.
 
 ## Findings
 | Area | Initial status | Evidence | First action |

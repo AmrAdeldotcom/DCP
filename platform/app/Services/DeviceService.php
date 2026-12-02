@@ -6,6 +6,7 @@ final class DeviceService {
   if(!filter_var($email,FILTER_VALIDATE_EMAIL))throw new InvalidArgumentException('Enter a valid email address.');
   $id='inv_'.bin2hex(random_bytes(8));$token=bin2hex(random_bytes(24));$q=$this->db->prepare('INSERT INTO invitations(id,email,device_name,token_hash,expires_at,created_at) VALUES(?,?,?,?,?,?)');$q->execute([$id,$email,$name,password_hash($token,PASSWORD_DEFAULT),date(DATE_ATOM,time()+86400),date(DATE_ATOM)]);return ['id'=>$id,'token'=>$token,'email'=>$email,'device_name'=>$name,'expires_at'=>date(DATE_ATOM,time()+86400)];
  }
+ public function cancelInvitation(string $id):void{$q=$this->db->prepare("UPDATE invitations SET status='cancelled' WHERE id=? AND status='pending'");$q->execute([$id]);}
  public function pair(string $id,string $token,string $name,string $platform):array{
   $q=$this->db->prepare('SELECT * FROM invitations WHERE id=? AND status=\'pending\'');$q->execute([$id]);$inv=$q->fetch();
   if(!$inv||strtotime($inv['expires_at'])<time()||!password_verify($token,$inv['token_hash']))throw new RuntimeException('Invitation is invalid or expired.');

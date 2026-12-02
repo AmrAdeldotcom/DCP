@@ -8,6 +8,7 @@ $config=require dirname(__DIR__).'/config/app.php';
 date_default_timezone_set($config['timezone']);
 umask(0077);
 $root=dirname(__DIR__);
+require_once $root.'/bootstrap/autoload.php';
 require $root.'/app/Core/Database.php';
 require $root.'/app/Core/Crypto.php';
 require $root.'/app/Core/PluginManager.php';
@@ -39,7 +40,7 @@ try{
  $providerRecord=$providers->get((string)$job['provider_id']);
  $providerName=(string)($providerRecord['name']??'');
  $isLocalEngine=(string)$job['provider_id']==='ollama'||stripos($providerName,'llama.cpp')!==false;
- $isSmallLocalModel=$isLocalEngine&&preg_match('/qwen3.*(?:0\.6b|1\.7b)/i',(string)$job['model'].' '.$providerName)===1;
+ $modelSize=0.0;if(preg_match('/(?:^|[-_:])(\\d+(?:\\.\\d+)?)b(?:$|[:_-])/i',(string)$job['model'].' '.$providerName,$size))$modelSize=(float)$size[1];$isSmallLocalModel=$isLocalEngine&&($modelSize>0?$modelSize<=4.0:preg_match('/qwen3.*(?:0\\.6b|1\\.7b)/i',(string)$job['model'].' '.$providerName)===1);
  if($chat->supportsToolCalls((string)$job['provider_id'])&&!$isSmallLocalModel){
   $devices=new DeviceService($db);
   $terminal=new TerminalService($config);

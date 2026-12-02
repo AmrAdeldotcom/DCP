@@ -14,10 +14,10 @@ function New-UpdateFixture([string]$Name) {
     $work = Join-Path $root 'work'
     $payload = Join-Path $work 'payload'
     New-Item -ItemType Directory -Force -Path $install, $payload | Out-Null
-    New-Item -ItemType Directory -Force -Path (Join-Path $install 'platform/dcp-env/runtime/php/windows-x64') | Out-Null
+    New-Item -ItemType Directory -Force -Path (Join-Path $install 'dcp-env/runtime/php/windows-x64') | Out-Null
     New-Item -ItemType Directory -Force -Path (Join-Path $install 'DCP-UserData/Windows/data'), (Join-Path $install 'DCP-UserData/Windows/storage/keys') | Out-Null
     Set-Content -LiteralPath (Join-Path $install 'DCP.exe') -Value 'placeholder executable'
-    Set-Content -LiteralPath (Join-Path $install 'platform/dcp-env/runtime/php/windows-x64/php.exe') -Value 'placeholder php'
+    Set-Content -LiteralPath (Join-Path $install 'dcp-env/runtime/php/windows-x64/php.exe') -Value 'placeholder php'
     Set-Content -LiteralPath (Join-Path $install 'DCP-UserData/Windows/data/dcp.sqlite') -Value 'preserve database'
     Set-Content -LiteralPath (Join-Path $install 'DCP-UserData/Windows/storage/keys/master.key') -Value 'preserve key'
     return @{ Root = $root; Install = $install; Work = $work; Payload = $payload }
@@ -86,7 +86,7 @@ try {
     # files and removes only paths explicitly listed by the signed full manifest.
     $full = New-UpdateFixture 'full-fallback'
     $fullExe = Join-Path $full.Payload 'DCP.exe'
-    $fullPhp = Join-Path $full.Payload 'platform/dcp-env/runtime/php/windows-x64/php.exe'
+    $fullPhp = Join-Path $full.Payload 'dcp-env/runtime/php/windows-x64/php.exe'
     $fullApp = Join-Path $full.Payload 'platform/app/index.php'
     $fullNew = Join-Path $full.Payload 'platform/app/new.php'
     New-Item -ItemType Directory -Force -Path (Split-Path -Parent $fullPhp), (Split-Path -Parent $fullApp) | Out-Null
@@ -99,7 +99,7 @@ try {
     Set-Content -LiteralPath $oldRemoved -Value 'old package-owned file'
     $fullEntries = @(
         (New-Entry 'DCP.exe' $fullExe),
-        (New-Entry 'platform/dcp-env/runtime/php/windows-x64/php.exe' $fullPhp),
+        (New-Entry 'dcp-env/runtime/php/windows-x64/php.exe' $fullPhp),
         (New-Entry 'platform/app/index.php' $fullApp),
         (New-Entry 'platform/app/new.php' $fullNew)
     )
@@ -110,7 +110,7 @@ try {
     $fullKeyBefore = (Get-FileHash -LiteralPath $fullKey -Algorithm SHA256).Hash
     & $UpdaterScript -ProcessId 2147483647 -SourceRoot $full.Work -InstallRoot $full.Install -WorkRoot $full.Work -NoRestart
     if ((Get-Content -LiteralPath (Join-Path $full.Install 'DCP.exe') -Raw).Trim() -ne 'new full executable') { throw 'Full fallback did not replace DCP.exe.' }
-    if ((Get-Content -LiteralPath (Join-Path $full.Install 'platform/dcp-env/runtime/php/windows-x64/php.exe') -Raw).Trim() -ne 'new full managed PHP') { throw 'Full fallback did not replace the managed PHP runtime.' }
+    if ((Get-Content -LiteralPath (Join-Path $full.Install 'dcp-env/runtime/php/windows-x64/php.exe') -Raw).Trim() -ne 'new full managed PHP') { throw 'Full fallback did not replace the managed PHP runtime.' }
     if (Test-Path -LiteralPath $oldRemoved) { throw 'Full fallback did not apply the signed deletion list.' }
     if ((Get-FileHash -LiteralPath $fullDb -Algorithm SHA256).Hash -ne $fullDbBefore -or (Get-FileHash -LiteralPath $fullKey -Algorithm SHA256).Hash -ne $fullKeyBefore) { throw 'Full fallback changed SQLite or master.key.' }
     Write-Host 'PASS: full-package fallback applies signed files/deletions and preserves SQLite/master.key'

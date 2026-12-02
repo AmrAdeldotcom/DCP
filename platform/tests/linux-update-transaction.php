@@ -88,6 +88,9 @@ try {
     } catch (Throwable) { $unsafe = true; }
     linux_update_ok($unsafe, 'path traversal in signed delta metadata is rejected');
 
+    mkdir($install . '/platform/UserData/Linux/data', 0700, true);
+    file_put_contents($install . '/platform/UserData/Linux/data/dcp.sqlite', 'new-layout-user-database-must-survive');
+    file_put_contents($install . '/platform/UserData/Linux/storage-placeholder.txt', 'new-layout-user-data-marker');
     mkdir($install . '/platform/storage/keys', 0700, true);
     mkdir($install . '/platform/data', 0700, true);
     file_put_contents($install . '/platform/storage/keys/legacy-master.key', 'legacy-key-must-survive');
@@ -96,14 +99,18 @@ try {
     $fullStage = $root . '/full-stage';
     mkdir($fullStage . '/platform/app', 0700, true);
     mkdir($fullStage . '/DCP-UserData/Linux/data', 0700, true);
+    mkdir($fullStage . '/platform/UserData/Linux/data', 0700, true);
     file_put_contents($fullStage . '/platform/app/full.php', 'full-package-version');
     file_put_contents($fullStage . '/DCP-UserData/Linux/data/dcp.sqlite', 'attacker-data-must-not-copy');
+    file_put_contents($fullStage . '/platform/UserData/Linux/data/dcp.sqlite', 'new-layout-attacker-data-must-not-copy');
     $fullResult = $updater->applyFullPackage($fullStage, ['platform/app/old.php', 'platform/app/remove.php']);
     linux_update_ok(($fullResult['strategy'] ?? '') === 'full' && file_get_contents($install . '/platform/app/full.php') === 'full-package-version', 'full package fallback replaces the application file set');
     linux_update_ok(file_get_contents($user . '/data/dcp.sqlite') === 'sqlite-must-survive', 'full package fallback never replaces DCP-UserData');
     linux_update_ok(!file_exists($install . '/platform/app/old.php') && !file_exists($install . '/platform/app/remove.php'), 'full package fallback applies only the signed obsolete-file deletion list');
     linux_update_ok(file_get_contents($install . '/operator-notes.txt') === 'user-created install-root file', 'full package fallback preserves unrecognized installation-root files');
     linux_update_ok(file_get_contents($install . '/platform/storage/keys/legacy-master.key') === 'legacy-key-must-survive' && file_get_contents($install . '/platform/data/legacy.sqlite') === 'legacy-db-must-survive', 'full package fallback preserves legacy platform storage and data directories');
+    linux_update_ok(file_get_contents($install . '/platform/UserData/Linux/data/dcp.sqlite') === 'new-layout-user-database-must-survive' && file_get_contents($install . '/platform/UserData/Linux/storage-placeholder.txt') === 'new-layout-user-data-marker', 'full package fallback preserves in-platform UserData byte-for-byte');
+    linux_update_ok(!file_exists($install . '/platform/UserData/Linux/data/attacker.sqlite'), 'full package fallback never extracts in-platform UserData files');
     $healthy = $updater->markLatestHealthy();
     linux_update_ok(($healthy['ok'] ?? false) === true, 'committed update is marked healthy only after explicit health verification');
 

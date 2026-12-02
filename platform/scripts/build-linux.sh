@@ -1,6 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+PROJECT_ROOT="$(cd "$ROOT/.." && pwd)"
 command -v cc >/dev/null || { echo 'Install build-essential first.' >&2; exit 1; }
 command -v pkg-config >/dev/null || { echo 'Install pkg-config first.' >&2; exit 1; }
 pkg-config --exists gtk+-3.0 webkit2gtk-4.1 || {
@@ -9,22 +10,31 @@ pkg-config --exists gtk+-3.0 webkit2gtk-4.1 || {
   exit 1
 }
 "$ROOT/scripts/install-runtime-linux.sh"
-for required in "$ROOT/wrappers/linux/dcp-webview.c" "$ROOT/README.md" "$ROOT/INSTALL.md" "$ROOT/public/assets/dcp-logo.png"; do
+for required in "$PROJECT_ROOT/launchers/wrappers/linux/dcp-webview.c" "$ROOT/README.md" "$ROOT/INSTALL.md" "$ROOT/public/assets/dcp-logo.png"; do
   [[ -s "$required" ]] || { echo "Required Linux build input is missing: $required" >&2; exit 1; }
 done
 
-OUT="$ROOT/dist/linux"
+OUT="${DCP_DIST_DIR:-$PROJECT_ROOT/dist/linux}"
 rm -rf "$OUT"
-mkdir -p "$OUT/DCP-UserData/Linux/data" "$OUT/DCP-UserData/Linux/storage"
+mkdir -p "$OUT/platform/UserData/Linux/data" "$OUT/platform/UserData/Linux/storage" "$OUT/Models/Linux"
 mkdir -p "$OUT/platform"
-touch "$OUT/DCP-UserData/Linux/data/.keep" "$OUT/DCP-UserData/Linux/storage/.keep"
-cat > "$OUT/DCP-UserData/README.txt" <<'NOTICE'
-DCP user data is device-local. Linux databases, encryption keys, logs, models and workspaces are stored under DCP-UserData/Linux. Never upload this directory.
+touch "$OUT/platform/UserData/Linux/data/.keep" "$OUT/platform/UserData/Linux/storage/.keep"
+for model_dir in gguf raw converted quantized adapters datasets checkpoints exports cache/huggingface cache/imatrix staging; do
+  mkdir -p "$OUT/Models/Linux/$model_dir"
+  touch "$OUT/Models/Linux/$model_dir/.keep"
+done
+cat > "$OUT/Models/Linux/README.txt" <<'MODELS'
+All DCP-managed model files stay inside this installation. GGUF, raw source weights,
+converted models, quantized outputs, LoRA adapters, datasets, checkpoints, exports,
+Hugging Face cache and temporary staging are kept in separate subfolders.
+MODELS
+cat > "$OUT/platform/UserData/README.txt" <<'NOTICE'
+DCP user data is device-local. Linux databases, encryption keys, logs, chat memory, user files and workspaces are stored under platform/UserData/Linux. Model weights are stored separately under Models/Linux. Never upload UserData.
 NOTICE
-cc "$ROOT/wrappers/linux/dcp-webview.c" -o "$OUT/DCP" $(pkg-config --cflags --libs gtk+-3.0 webkit2gtk-4.1)
+cc "$PROJECT_ROOT/launchers/wrappers/linux/dcp-webview.c" -o "$OUT/DCP" $(pkg-config --cflags --libs gtk+-3.0 webkit2gtk-4.1)
 chmod 0755 "$OUT/DCP"
 
-for item in app bootstrap config locales plugins public docs integrations scripts update; do
+for item in AI-AGENT-GUIDE.md app bin bootstrap config routes locales plugins public docs integrations scripts update; do
   [[ ! -e "$ROOT/$item" ]] || cp -R "$ROOT/$item" "$OUT/platform/"
 done
 cp "$ROOT/version.json" "$OUT/platform/version.json"
@@ -40,28 +50,42 @@ import json, re, sys
 path, version, release_tag = sys.argv[1:]
 channel = "alpha" if "-alpha" in version else ("beta" if "-beta" in version else "stable")
 match = re.search(r"-(?:alpha|beta)\.(\d+)$", version)
-build = match.group(1) if match else "1"
+fallback_build = match.group(1) if match else "1"
 source = json.load(open(path, encoding="utf-8"))
 revision = int(source.get("packageRevision", 1))
+try:
+    build = int(source.get("build", fallback_build))
+except (TypeError, ValueError):
+    build = int(fallback_build)
+if build < 1:
+    build = int(fallback_build)
 with open(path, "w", encoding="utf-8") as f:
     json.dump({"version": version, "releaseTag": release_tag, "channel": channel, "build": build, "packageRevision": revision}, f, indent=2)
     f.write("\n")
 PY
 # Include runtime manifests/installers but never developer caches, built engines or virtual environments.
-if [[ -d "$ROOT/dcp-env" ]]; then
-  mkdir -p "$OUT/platform/dcp-env"
-  tar -C "$ROOT/dcp-env" \
+if [[ -d "$PROJECT_ROOT/dcp-env" ]]; then
+  mkdir -p "$OUT/dcp-env"
+  tar -C "$PROJECT_ROOT/dcp-env" \
     --exclude='./build' --exclude='./runtime' \
     --exclude='./engines/llama.cpp/source' --exclude='./engines/llama.cpp/linux-x64' \
     --exclude='./engines/llama.cpp/macos-*' --exclude='./engines/llama.cpp/windows-x64' \
     --exclude='./engines/ollama/linux-x64' --exclude='./engines/ollama/macos-*' \
     --exclude='./engines/ollama/windows-x64' \
     --exclude='./python/*/venv' --exclude='./python/*/.venv' \
-    -cf - . | tar -C "$OUT/platform/dcp-env" -xf -
+    -cf - . | tar -C "$OUT/dcp-env" -xf -
+fi
+# Ship only the native, verified llama.cpp runtime for this target OS; PHP and
+# other managed runtimes remain handled by the existing DCP bootstrapper.
+if [[ -d "$PROJECT_ROOT/dcp-env/runtime/llama/linux-x64" ]]; then
+  mkdir -p "$OUT/dcp-env/runtime/llama"
+  cp -R "$PROJECT_ROOT/dcp-env/runtime/llama/linux-x64" "$OUT/dcp-env/runtime/llama/"
 fi
 # Never ship the developer machine SQLite database, encryption keys or local logs.
-cp "$ROOT/README.md" "$OUT/platform/README-DCP.md"
+cp "$PROJECT_ROOT/README.md" "$OUT/platform/README-DCP.md"
 cp "$ROOT/INSTALL.md" "$OUT/platform/INSTALL.md"
+cp -R "$PROJECT_ROOT/Installers" "$OUT/Installers"
+cp -R "$PROJECT_ROOT/llama.cpp" "$OUT/llama.cpp"
 cp "$ROOT/public/assets/dcp-logo.png" "$OUT/DCP.png"
 
 cat > "$OUT/Run-DCP.sh" <<'RUNNER'
@@ -69,15 +93,16 @@ cat > "$OUT/Run-DCP.sh" <<'RUNNER'
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 cd "$ROOT"
-mkdir -p "$ROOT/DCP-UserData/Linux/data" "$ROOT/DCP-UserData/Linux/storage"
-chmod 0700 "$ROOT/DCP-UserData/Linux" "$ROOT/DCP-UserData/Linux/data" "$ROOT/DCP-UserData/Linux/storage"
+mkdir -p "$ROOT/platform/UserData/Linux/data" "$ROOT/platform/UserData/Linux/storage"
+for model_dir in gguf raw converted quantized adapters datasets checkpoints exports cache/huggingface cache/imatrix staging; do mkdir -p "$ROOT/Models/Linux/$model_dir"; done
+chmod 0700 "$ROOT/platform/UserData" "$ROOT/platform/UserData/Linux" "$ROOT/platform/UserData/Linux/data" "$ROOT/platform/UserData/Linux/storage"
 "$ROOT/platform/scripts/install-runtime-linux.sh"
 PHP_BIN="${DCP_PHP_BIN:-php}"
 "$PHP_BIN" "$ROOT/platform/scripts/verify-runtime.php"
 
 # Signed update checks are fail-closed and never interrupt startup when offline.
 # Applying an update requires an explicit local user confirmation.
-UPDATE_LOG="$ROOT/DCP-UserData/Linux/storage/logs/updater.log"
+UPDATE_LOG="$ROOT/platform/UserData/Linux/storage/logs/updater.log"
 mkdir -p "$(dirname "$UPDATE_LOG")"
 if [[ "${DCP_DISABLE_UPDATE_CHECK:-0}" != "1" ]]; then
   if UPDATE_RESULT="$("$PHP_BIN" "$ROOT/platform/scripts/update-linux.php" --check 2>>"$UPDATE_LOG")"; then
@@ -115,8 +140,8 @@ fi
 
 "$ROOT/Install-DCP-Launcher.sh"
 # Keep a single per-install background watcher alive while the user session is active.
-WATCH_LOG="$ROOT/DCP-UserData/Linux/storage/logs/updater.log"
-WATCH_PID_FILE="$ROOT/DCP-UserData/Linux/storage/update-watch.pid"
+WATCH_LOG="$ROOT/platform/UserData/Linux/storage/logs/updater.log"
+WATCH_PID_FILE="$ROOT/platform/UserData/Linux/storage/update-watch.pid"
 if [[ "${DCP_DISABLE_UPDATE_WATCH:-0}" != "1" ]]; then
   WATCH_PID="$(cat "$WATCH_PID_FILE" 2>/dev/null || true)"
   if [[ ! "$WATCH_PID" =~ ^[0-9]+$ ]] || ! kill -0 "$WATCH_PID" 2>/dev/null || ! ps -p "$WATCH_PID" -o args= | grep -Fq "$ROOT/platform/scripts/update-linux.php --watch"; then

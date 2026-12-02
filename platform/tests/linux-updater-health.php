@@ -22,7 +22,11 @@ $work = $root . '/health-work';
 mkdir($root, 0700, true);
 mkdir($work, 0700, true);
 try {
-    symlink(realpath(dirname(__DIR__)), $root . '/platform');
+    mkdir($root . '/platform', 0700, true);
+    symlink(realpath(dirname(__DIR__) . '/scripts'), $root . '/platform/scripts');
+    symlink(realpath(dirname(__DIR__) . '/public'), $root . '/platform/public');
+    symlink(realpath(dirname(__DIR__) . '/update'), $root . '/platform/update');
+    file_put_contents($root . '/platform/version.json', json_encode(['version' => '1.0.0', 'releaseTag' => 'v1.0.0', 'channel' => 'stable', 'build' => 1, 'packageRevision' => 1]));
     file_put_contents($root . '/DCP', "\x7fELF" . str_repeat("\0", 64));
     chmod($root . '/DCP', 0755);
     mkdir($root . '/DCP-UserData/Linux/data', 0700, true);
@@ -64,12 +68,14 @@ try {
     $restoreMethod->invoke($updater, $snapshot);
     linux_health_ok(file_get_contents($dbPath) === 'original-sqlite-bytes' && file_get_contents($keyPath) === 'original-master-key', 'critical SQLite and master.key snapshots restore byte-identically');
     unlink($dbPath); unlink($keyPath);
+    $updaterSourceForHealth = file_get_contents(__DIR__ . '/../scripts/update-linux.php');
+    linux_health_ok(str_contains($updaterSourceForHealth, '/api/v1/health/ready') && !str_contains($updaterSourceForHealth, '/api/status'), 'post-update readiness uses the lightweight versioned health endpoint, not slow optional-agent diagnostics');
     $method = new ReflectionMethod(DcpLinuxUpdater::class, 'healthCheck');
     $method->setAccessible(true);
     $method->invoke($updater, $work);
     linux_health_ok(!file_exists($root . '/DCP-UserData/Linux/data/dcp.sqlite') && !file_exists($root . '/DCP-UserData/Linux/storage/keys/master.key'), 'post-update health check does not create or mutate the real user database or master key');
     linux_health_ok(is_file($work . '/health-user-data/data/dcp.sqlite'), 'post-update HTTP health check boots the API using disposable isolated SQLite data');
-    linux_health_ok(is_file($work . '/health-user-data/storage/keys/master.key'), 'post-update HTTP health check creates its encryption key only inside disposable data');
+    linux_health_ok(!is_file($work . '/health-user-data/storage/keys/master.key'), 'lightweight post-update readiness does not create an unnecessary encryption key');
     linux_health_ok(is_file($work . '/health-check.log'), 'post-update HTTP health check records a local diagnostic log');
 
     $router = realpath($root . '/platform/public/router.php');

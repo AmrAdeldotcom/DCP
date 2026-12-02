@@ -38,7 +38,7 @@ for PHP_BIN in "${SYSTEM_CANDIDATES[@]-}"; do
   fi
 done
 
-MANAGED_ROOT="$PLATFORM_ROOT/dcp-env/runtime/php/$RUNTIME_ARCH"
+MANAGED_ROOT="$PROJECT_ROOT/dcp-env/runtime/php/$RUNTIME_ARCH"
 MANAGED_CANDIDATES=("$MANAGED_ROOT/bin/php" "$MANAGED_ROOT/php")
 for PHP_BIN in "${MANAGED_CANDIDATES[@]}"; do
   [ -x "$PHP_BIN" ] || continue
@@ -76,5 +76,5 @@ done
 
 echo "No compatible PHP 8.2+ runtime with DCP extensions was found." >&2
 echo "DCP did not install or modify Homebrew, system PHP, Apache, or any background service." >&2
-echo "Install a compatible system PHP or restore the verified DCP-managed runtime under platform/dcp-env/runtime/php/$RUNTIME_ARCH." >&2
+echo "Install a compatible system PHP or restore the verified DCP-managed runtime under dcp-env/runtime/php/$RUNTIME_ARCH." >&2
 exit 1

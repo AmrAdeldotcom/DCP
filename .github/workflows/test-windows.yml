@@ -55,30 +55,31 @@ jobs:
       - name: Verify Windows package and exclude developer data
         shell: pwsh
         run: |
-          if (!(Test-Path 'platform/dist/windows/DCP.exe')) { throw 'DCP.exe missing' }
-          if (!(Test-Path 'platform/dist/windows/platform/dcp-env/runtime/php/windows-x64/php.exe')) { throw 'Private PHP runtime missing' }
-          $php = 'platform/dist/windows/platform/dcp-env/runtime/php/windows-x64/php.exe'
-          & $php 'platform/dist/windows/platform/scripts/verify-runtime.php'
+          if (!(Test-Path 'dist/windows/DCP.exe')) { throw 'DCP.exe missing' }
+          if (!(Test-Path 'dist/windows/dcp-env/runtime/php/windows-x64/php.exe')) { throw 'Private PHP runtime missing' }
+          $php = 'dist/windows/dcp-env/runtime/php/windows-x64/php.exe'
+          & $php 'dist/windows/platform/scripts/verify-runtime.php'
           if ($LASTEXITCODE -ne 0) { throw 'Packaged PHP runtime verification failed' }
-          if (!(Test-Path 'platform/dist/windows/platform/scripts/update-windows.ps1')) { throw 'Self-updater missing' }
-          if (!(Test-Path 'platform/dist/windows/DCP-Windows-update.json')) { throw 'Delta manifest missing' }
-          if (!(Test-Path 'platform/dist/windows/platform/update/release-public.pem')) { throw 'Pinned update public key missing from package' }
-          if (!(Test-Path 'platform/dist/windows/payload')) { throw 'Delta payload missing' }
-          $manifest = Get-Content 'platform/dist/windows/DCP-Windows-update.json' -Raw | ConvertFrom-Json
+          if (!(Test-Path 'dist/windows/platform/scripts/update-windows.ps1')) { throw 'Self-updater missing' }
+          if (!(Test-Path 'dist/windows/DCP-Windows-update.json')) { throw 'Delta manifest missing' }
+          if (!(Test-Path 'dist/windows/platform/update/release-public.pem')) { throw 'Pinned update public key missing from package' }
+          if (!(Test-Path 'dist/windows/payload')) { throw 'Delta payload missing' }
+          $manifest = Get-Content 'dist/windows/DCP-Windows-update.json' -Raw | ConvertFrom-Json
           if ($manifest.schema -ne 2 -or !$manifest.version -or [int]$manifest.package_revision -lt 1) { throw 'Delta manifest schema/version/revision invalid' }
-          $versionManifest = Get-Content 'platform/dist/windows/platform/version.json' -Raw | ConvertFrom-Json
-          $productVersion = (Get-Item 'platform/dist/windows/DCP.exe').VersionInfo.ProductVersion
+          $versionManifest = Get-Content 'dist/windows/platform/version.json' -Raw | ConvertFrom-Json
+          $productVersion = (Get-Item 'dist/windows/DCP.exe').VersionInfo.ProductVersion
           if ($manifest.version -ne $versionManifest.version -or $productVersion -ne $versionManifest.version) { throw 'Windows executable, delta manifest and platform/version.json versions differ.' }
           foreach ($entry in $manifest.files) {
-            if (!$entry.path -or $entry.path -match '(^|/)\.\.(/|$)' -or $entry.path -match '^platform/(data|storage)/') { throw ('Unsafe delta manifest path: ' + $entry.path) }
-            $payload = Join-Path 'platform/dist/windows/payload' ($entry.path -replace '/', '\\')
+            if (!$entry.path -or $entry.path -match '(^|/)\.\.(/|$)' -or $entry.path -match '^platform/(UserData|data|storage)/' -or $entry.path -match '^DCP-UserData/') { throw ('Unsafe delta manifest path: ' + $entry.path) }
+            $payload = Join-Path 'dist/windows/payload' ($entry.path -replace '/', '\\')
             if (!(Test-Path $payload)) { throw ('Delta payload missing: ' + $entry.path) }
             if ((Get-FileHash $payload -Algorithm SHA256).Hash.ToLowerInvariant() -ne $entry.sha256) { throw ('Delta payload hash mismatch: ' + $entry.path) }
           }
-          if (!(Test-Path 'platform/dist/windows/DCP-UserData/README.txt')) { throw 'DCP-UserData boundary notice missing' }
-          if (!(Test-Path 'platform/dist/windows/DCP-UserData/Windows/data')) { throw 'Windows user-data database directory missing' }
-          if (!(Test-Path 'platform/dist/windows/DCP-UserData/Windows/storage')) { throw 'Windows user-data storage directory missing' }
-          if (Test-Path 'platform/dist/windows/DCP-UserData/Windows/storage/keys/master.key') { throw 'Developer encryption key leaked into package' }
-          if (Test-Path 'platform/dist/windows/DCP-UserData/Windows/data/dcp.sqlite') { throw 'Developer SQLite database leaked into package' }
-          if (Test-Path 'platform/dist/windows/platform/storage/keys/master.key') { throw 'Legacy developer encryption key leaked into package' }
-          if (Test-Path 'platform/dist/windows/platform/data/dcp.sqlite') { throw 'Legacy developer SQLite database leaked into package' }
+          if (!(Test-Path 'dist/windows/platform/UserData/README.txt')) { throw 'UserData boundary notice missing' }
+          if (!(Test-Path 'dist/windows/platform/UserData/Windows/data')) { throw 'Windows user-data database directory missing' }
+          if (!(Test-Path 'dist/windows/platform/UserData/Windows/storage')) { throw 'Windows user-data storage directory missing' }
+          if (Test-Path 'dist/windows/platform/UserData/Windows/storage/keys/master.key') { throw 'Developer encryption key leaked into package' }
+          if (Test-Path 'dist/windows/platform/UserData/Windows/data/dcp.sqlite') { throw 'Developer SQLite database leaked into package' }
+          if (Test-Path 'dist/windows/DCP-UserData') { throw 'Legacy DCP-UserData directory must not be packaged' }
+          if (Test-Path 'dist/windows/platform/storage/keys/master.key') { throw 'Legacy developer encryption key leaked into package' }
+          if (Test-Path 'dist/windows/platform/data/dcp.sqlite') { throw 'Legacy developer SQLite database leaked into package' }

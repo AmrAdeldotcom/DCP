@@ -4,7 +4,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/../scripts/update-macos.php';
 
 $assertions = 0;
-$macWrapperSource = file_get_contents(__DIR__ . '/../wrappers/macos/main.m');
+$macWrapperSource = file_get_contents(__DIR__ . '/../../launchers/wrappers/macos/main.m');
 function checkMacUpdate(bool $condition, string $message): void {
     global $assertions;
     $assertions++;
@@ -74,7 +74,8 @@ try {
     DcpMacOSUpdater::validateUpdatePath('DCP.app/Contents/Info.plist');
     checkMacUpdate(true, 'application bundle paths are accepted');
     rejectMacUpdate(fn() => DcpMacOSUpdater::validateUpdatePath('../escape.php'), 'path traversal is rejected');
-    rejectMacUpdate(fn() => DcpMacOSUpdater::validateUpdatePath('DCP-UserData/macOS/data/dcp.sqlite'), 'user data is protected');
+    rejectMacUpdate(fn() => DcpMacOSUpdater::validateUpdatePath('DCP-UserData/macOS/data/dcp.sqlite'), 'legacy user data is protected');
+    rejectMacUpdate(fn() => DcpMacOSUpdater::validateUpdatePath('platform/UserData/macOS/data/dcp.sqlite'), 'in-platform user data is protected');
     rejectMacUpdate(fn() => DcpMacOSUpdater::validateUpdatePath('platform/storage/keys/master.key'), 'platform storage is protected');
     rejectMacUpdate(fn() => DcpMacOSUpdater::validateUpdatePath('platform/app/.env.local'), 'environment secrets are protected');
     DcpMacOSUpdater::validateUpdatePath('platform/cloud/.env.example');
@@ -156,8 +157,8 @@ try {
     checkMacUpdate($pendingMethod->invoke(null, $pendingInstall, $pendingRelease, '1.0.0-alpha.9', 1),
         'macOS updater reuses a staged Full fallback when the exact Delta base no longer matches');
     $unsafeFull = $manifest;
-    $unsafeFull['full']['deleted'] = ['DCP-UserData/macOS/data/dcp.sqlite'];
-    rejectMacUpdate(fn() => DcpMacOSUpdater::validateManifest($unsafeFull, 'macos', $architecture, $tag, [$fullName => $fullUrl]), 'full-package manifest cannot delete user data');
+    $unsafeFull['full']['deleted'] = ['platform/UserData/macOS/data/dcp.sqlite'];
+    rejectMacUpdate(fn() => DcpMacOSUpdater::validateManifest($unsafeFull, 'macos', $architecture, $tag, [$fullName => $fullUrl]), 'full-package manifest cannot delete in-platform user data');
     $unsafeDelta = $manifest;
     $unsafeDelta['delta']['files'][0]['path'] = '../escape.php';
     rejectMacUpdate(fn() => DcpMacOSUpdater::validateManifest($unsafeDelta, 'macos', $architecture, $tag, [$fullName => $fullUrl]), 'delta manifest rejects traversal paths');
@@ -167,6 +168,7 @@ try {
         'DCP.app/Contents/Info.plist' => 'app bundle',
         'platform/app/index.php' => '<?php echo "ok";',
         'DCP-UserData/macOS/data/dcp.sqlite' => 'must not be extracted',
+        'platform/UserData/macOS/data/dcp.sqlite' => 'also must not be extracted',
     ]);
     $fullStage = $root . '/full-stage';
     $files = DcpMacOSUpdater::extractZipSafely($fullZip, $fullStage, true);
@@ -176,6 +178,9 @@ try {
 
     $deltaZip = makeMacZip($root, 'delta-user', ['DCP-UserData/macOS/data/dcp.sqlite' => 'bad']);
     rejectMacUpdate(fn() => DcpMacOSUpdater::extractZipSafely($deltaZip, $root . '/delta-user-stage', false), 'delta ZIP containing user data is rejected');
+
+    $deltaInPlatformZip = makeMacZip($root, 'delta-in-platform-user', ['platform/UserData/macOS/data/dcp.sqlite' => 'bad']);
+    rejectMacUpdate(fn() => DcpMacOSUpdater::extractZipSafely($deltaInPlatformZip, $root . '/delta-in-platform-user-stage', false), 'delta ZIP containing in-platform user data is rejected');
 
     $protectedZip = makeMacZip($root, 'protected', ['platform/storage/keys/master.key' => 'bad']);
     rejectMacUpdate(fn() => DcpMacOSUpdater::extractZipSafely($protectedZip, $root . '/protected-stage', true), 'ZIP protected storage entry is rejected');
