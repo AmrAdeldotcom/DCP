@@ -9,6 +9,9 @@ RewriteEngine On
 </FilesMatch>
 RewriteRule ^\.dcp-data(?:/|$) - [F,L,NC]
 RewriteRule ^(?:app|legacy|database|config|views|resources|var)(?:/|$) - [F,L,NC]
+# Explicit public OAuth discovery endpoints; all other dot-paths remain denied below.
+RewriteRule ^\.well-known/oauth-protected-resource(?:/mcp)?$ index.php [QSA,L]
+RewriteRule ^\.well-known/oauth-authorization-server$ index.php [QSA,L]
 RewriteRule ^\.well-known/mcp/server-card\.json$ - [L]
 RewriteRule ^\.well-known/mcp-server-card$ index.php [QSA,L]
 RewriteRule ^(?!index[.]php$|default[.]php$).*\.php$ - [F,L,NC]
