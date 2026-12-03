@@ -8,7 +8,7 @@ $cache=$read('app/app/Infrastructure/Persistence/TenantSqliteCache.php');
 $ops=$read('app/app/Infrastructure/Persistence/OperationRepository.php');
 $ht=$read('.htaccess'); $layout=$read('app/views/layouts/public.php');
 $css=$read('assets/css/cloud.css'); $map=$read('assets/js/world-map.js');
-$webmcp=$read('assets/js/webmcp-tools.js');
+$webmcp=$read('assets/js/webmcp-tools.js'); $locales=$read('app/locales/cloud.php'); $dashboard=$read('app/views/dashboard/index.php');
 $openapi=$read('assets/openapi.yaml');
 $locales=$read('app/locales/cloud.php');
 $docsView=$read('app/views/public/docs.php');
@@ -40,6 +40,7 @@ $checks = [
 'OpenAPI documents DC17 account, pairing, usage, map and target-side terminal routes' => str_contains($openapi,'version: 1.0.2-dc17') && str_contains($openapi,'/register:') && str_contains($openapi,'/login:') && str_contains($openapi,'/devices/usage:') && str_contains($openapi,'/public/device-map:') && str_contains($openapi,'/pairing-pin:') && str_contains($openapi,'/remote-terminal-requests:') && str_contains($openapi,'/terminal-connections/request:'),
 'Help-center privacy copy discloses IPWho.is and rounded-coordinate storage' => str_contains($locales,'IPWho.is') && str_contains($locales,'rounded coordinates') && str_contains($docsView,'docs.privacy'),
 'World map remains locally rendered without Hostinger server coordinates' => str_contains($map,'const renderMap') && str_contains($map,'setInterval(refreshDeviceMarkers,900000)') && !str_contains($map,'W_SPREAD') && !str_contains($map,'CITIES'),
+'Dashboard exposes translated per-account device sync state in all nine locales' => str_contains($dashboard,'dash.sync_pending') && substr_count($locales,"'dash.sync_pending' =>")===9 && substr_count($locales,"'dash.last_sync' =>")===9,
 'Mobile layout and theme-aware map colors remain available' => str_contains($css,'@media(max-width:640px)') && str_contains($css,'--dcp-map-dot'),
 ];
 $failed=0;
