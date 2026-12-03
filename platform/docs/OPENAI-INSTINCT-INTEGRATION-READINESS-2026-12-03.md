@@ -44,6 +44,21 @@ Official submission guide: https://developers.openai.com/plugins/deploy/submissi
 
 The private tunnel integration is the first functional test. Public listing is a separate packaging, review and publication milestone; neither is a prerequisite for starting private development on an eligible workspace.
 
+### Desktop-only local MCP plugin (official local-execution route)
+
+OpenAI documents a separate desktop-only plugin route for plugins that run a local stdio MCP server or require local execution:
+https://developers.openai.com/plugins/deploy/desktop-only
+
+- Desktop-only plugins run on the user's computer, show a Desktop only badge, install from the ChatGPT desktop app, and are usable only in threads running locally.
+- Local MCP submissions are currently limited to approved partners. DiGiPL's submitting Platform organization must be allowlisted by OpenAI before submitting a local MCP package.
+- The package uses a root `mcp.json` stdio server entry; local MCP configuration is excluded from ordinary ZIP submissions unless the organization is approved.
+- This is the closest official product path to a native DCP Local plugin that launches a local MCP host, rather than forwarding through Cloud.
+- DCP source already contains a stdio host at `platform/plugins/tools/mcp-host/server.php`; the integrated platform test suite verifies its DCP Core identity, full tool registry, terminal tool, memory tools and approval-required task creation. It is not yet packaged, allowlisted, installed or connected to ChatGPT.
+
+The two official private/public routes therefore remain:
+1. Private custom MCP through Secure MCP Tunnel on an eligible ChatGPT workspace.
+2. Public desktop-only local MCP plugin after OpenAI partner allowlisting and desktop package review.
+
 ## 2. Verified DCP Local state
 
 - Local DCP HTTP MCP endpoint: `127.0.0.1:60776/mcp`.
