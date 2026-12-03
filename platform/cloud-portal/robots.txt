@@ -1,0 +1,16 @@
+User-agent: *
+Allow: /
+Disallow: /dashboard
+Disallow: /admin
+Disallow: /login
+Disallow: /register
+Disallow: /api/
+Disallow: /mcp
+Disallow: /invite
+Disallow: /invites
+Disallow: /instinct
+
+# Publisher content preferences: allow search and real-time AI input, prohibit model training.
+Content-Signal: search=yes, ai-input=yes, ai-train=no
+
+Sitemap: https://dcp.digipl.com/sitemap.xml

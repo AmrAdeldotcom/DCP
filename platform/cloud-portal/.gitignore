@@ -1,0 +1,9 @@
+/.dcp-data/.env
+/.dcp-data/cache/
+/.dcp-data/tenants/
+/.dcp-data/rate-limits/
+/.dcp-data/legacy-private-archive/
+/preview*.html
+/preview.php
+*.log
+.DS_Store

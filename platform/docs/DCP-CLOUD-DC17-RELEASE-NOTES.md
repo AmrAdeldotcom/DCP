@@ -24,6 +24,10 @@ A pre-deployment backup was created and checksum-verified at:
 
 The backup includes the MySQL dump, complete project archive and transitional private-directory archive. No user records were deleted.
 
+## Source control
+
+The official PHP Cloud Portal source and its contract suite are now tracked in the DCP repository under platform/cloud-portal. Run bash tests/run-contracts.sh from that directory to repeat the local acceptance suite. The local DCP-Cloud-Official/workspace path is a symlink to that tracked source, so local deployment and GitHub use the same code tree. Runtime caches, per-account SQLite files, production environment secrets and legacy-private archives are excluded from Git.
+
 ## DC17 storage architecture
 
 Each account uses one private SQLite database file:

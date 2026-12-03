@@ -1,0 +1,51 @@
+/* ============================================================
+   DiGiPL-DS — logo.css · digipl-logo (نسخة رسمية محدثة)
+   ------------------------------------------------
+   المرجع: digipl-light.svg / digipl-dark.svg من العميل
+   - جسم الأيقونة: أحمر #C22327 (ثابت في الوضعين)
+   - الجزء الكحلي #02334E: يتحول أبيض تلقائيًا في الدارك
+     (وفي .digipl-logo--inverse أبيض دائمًا)
+   - الكلمة: "DiGi" بلون الجزء الكحلي (كحلي فاتح/أبيض دارك)
+            + "PL" بالأحمر في الوضعين — بلا حرف i أحمر
+   الاستخدام:
+     <span class="digipl-logo">
+       <svg class="digipl-logo__svg">…المساران الرسميان…</svg>
+       <b class="digipl-logo__word">DiGi<span class="digipl-logo__pl">PL</span></b>
+     </span>
+   ============================================================ */
+
+/* متغير اللون الكحلي للشعار — ينعكس مع الثيم */
+:root { --digipl-logo-navy: #02334E; }
+[data-theme="dark"] { --digipl-logo-navy: #FFFFFF; }
+
+.digipl-logo {
+  display: inline-flex; align-items: center; gap: 0.6em;
+  color: var(--digipl-logo-navy);
+  font-size: 1rem; line-height: 1;
+  text-decoration: none !important;
+}
+/* فوق الأسطح الكحلية: أبيض دائمًا */
+.digipl-logo--inverse { --digipl-logo-navy: #FFFFFF !important; color: #fff !important; }
+
+.digipl-logo__svg { display: block; height: 1.7em; width: auto; }
+
+/* إعادة تلوين الجزء الكحلي — CSS يتبع الثيم فورًا بدون ريفريش */
+.digipl-logo__svg [fill="#02334e"],
+.digipl-logo__svg [fill="#02334E"],
+.digipl-logo__svg [fill="#ffffff"],
+.digipl-logo__svg [fill="#FFFFFF"],
+.digipl-logo__svg [fill="#fff"] { fill: var(--digipl-logo-navy); }
+
+.digipl-logo__word {
+  font-weight: 800; letter-spacing: -0.015em; color: inherit;
+  font-family: inherit; white-space: nowrap; font-size: 1em;
+}
+.digipl-logo__pl { color: var(--digipl-logo-red, #C22528); }   /* PL أحمر رسمي ثابت في الوضعين */
+
+/* Sizes */
+.digipl-logo--xs { font-size: 0.8rem; }
+.digipl-logo--sm { font-size: 1.02rem; }
+.digipl-logo--md { font-size: 1.35rem; }
+.digipl-logo--lg { font-size: 1.9rem; }
+.digipl-logo--lg .digipl-logo__svg { height: 1.35em; }
+.digipl-logo--xl { font-size: 2.6rem; }

@@ -1,0 +1,32 @@
+# DCP — Desktop Connector Platform
+
+> DCP connects a user's own computers. DCP Cloud coordinates account identity, device discovery, pairing, consent, presence and short-lived signaling. DCP Local retains execution and final authorization on the target device.
+
+## Official resources
+- [DCP official platform](https://dcp.digipl.com/)
+- [Platform documentation](https://dcp.digipl.com/docs)
+- [Developer resources](https://dcp.digipl.com/developers)
+- [Security model](https://dcp.digipl.com/security)
+- [Privacy](https://dcp.digipl.com/privacy)
+- [Terms](https://dcp.digipl.com/terms)
+- [Contact DiGiPL support](https://digipl.com/en/contact/)
+- [OpenAPI 3.1 contract](https://dcp.digipl.com/assets/openapi.yaml)
+- [Markdown documentation](https://dcp.digipl.com/llms.md)
+- [GitHub source repository](https://github.com/AmrAdeldotcom/DCP)
+
+## Architecture and trust boundaries
+- Cloud coordinates identity, account/device association, invitation metadata, permissions, presence and connection signaling.
+- Commands, files, terminal execution, browser interaction and local AI remain on the target device.
+- The target device generates its own short-lived pairing PIN. Cloud validates the target-published PIN and invitation; it does not invent the PIN.
+- Public map visibility is opt-in. Only coarse, rounded coordinates may be shown; raw IP addresses and device identifiers are not public.
+- MySQL is the shared identity and control-plane store. Per-account SQLite files hold operational usage snapshots and account operation history. Private files are stored beneath the project-owned .dcp-data directory.
+- No public MCP transport or OAuth marketplace authorization is claimed as released until the endpoint and acceptance tests are enabled.
+
+## API and integration
+The OpenAPI contract documents the device-to-cloud HTTP API. Read it before building a client. Never infer support for an operation that is absent from the contract. The WebMCP browser tools are progressive enhancements and expose public read-only documentation only.
+
+## Content policy
+Search and real-time AI input are permitted. Model training is not permitted by the publisher's Content-Signal preference. Crawlers must also follow the site's robots.txt rules.
+
+## Support
+For account or platform assistance, use [DiGiPL support](https://digipl.com/en/contact/) or email support@digipl.com.

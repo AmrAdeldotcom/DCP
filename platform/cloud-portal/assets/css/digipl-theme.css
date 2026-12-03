@@ -1,0 +1,236 @@
+/* ---------- Cairo (محلي، الخط الرسمي) ---------- */
+@font-face { font-family: "Cairo"; src: url("../fonts/cairo/Cairo-VariableFont_slnt,wght.ttf") format("truetype"); font-weight: 200 900; font-style: normal; font-display: swap; }
+@font-face { font-family: "Cairo-static"; src: url("../fonts/cairo/Cairo-Regular.ttf") format("truetype"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Cairo-static"; src: url("../fonts/cairo/Cairo-Bold.ttf") format("truetype"); font-weight: 700; font-display: swap; }
+@font-face { font-family: "Cairo-static"; src: url("../fonts/cairo/Cairo-Black.ttf") format("truetype"); font-weight: 900; font-display: swap; }
+/* ============================================================
+   DiGiPL-DS — digipl-theme.css
+   Sovereign Design System · Zero-dependency · Vanilla CSS
+   Brand: Primary #02334E · Accent #C22528
+   Modes: light (default) / dark ([data-theme="dark"])
+   Namespace: digipl-
+   ============================================================ */
+
+/* ---------- Design Tokens ---------- */
+:root {
+  /* Brand */
+  --digipl-primary: #02334e;
+  --digipl-primary-hi: #0a4a6e;      /* hover / grad light */
+  --digipl-primary-lo: #011f31;      /* pressed / grad deep */
+  --digipl-accent: #C22528;
+  --digipl-accent-hi: #d6404a;
+  --digipl-accent-lo: #9c1a1f;
+
+  /* Foreground on solid brand fills */
+  --digipl-on-primary: #ffffff;
+  --digipl-on-accent: #ffffff;
+
+  /* Neutrals (light) */
+  --digipl-bg: #f2f5f9;
+  --digipl-surface: #ffffff;
+  --digipl-surface-2: #f7f9fc;
+  --digipl-border: #e2e8f0;
+  --digipl-border-strong: #cbd5e1;
+  --digipl-text: #0f2431;
+  --digipl-text-soft: #44586a;
+  --digipl-text-muted: #7c8ea0;
+
+  /* Semantic */
+  --digipl-success: #15803d;
+  --digipl-success-soft: #dcf5e4;
+  --digipl-warning: #b45309;
+  --digipl-warning-soft: #fdeeda;
+  --digipl-danger: #C22528;
+  --digipl-danger-soft: #fde3e2;
+  --digipl-info: #1d5fd0;
+  --digipl-info-soft: #ddeaff;
+
+  /* Surfaces derived from brand */
+  --digipl-primary-soft: #e3edf3;
+  --digipl-accent-soft: #fbe6e4;
+
+  /* Typography */
+  --digipl-font: "Cairo", "Cairo-static", "Inter", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+  --digipl-font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --digipl-fs-xs: 0.75rem;
+  --digipl-fs-sm: 0.8125rem;
+  --digipl-fs-md: 0.9375rem;
+  --digipl-fs-lg: 1.0625rem;
+  --digipl-fs-xl: 1.375rem;
+  --digipl-fs-2xl: 1.75rem;
+  --digipl-fs-3xl: 2.4rem;
+  --digipl-lh: 1.65;
+  --digipl-ls: -0.01em;
+
+  /* Spacing scale */
+  --digipl-s1: 0.25rem;
+  --digipl-s2: 0.5rem;
+  --digipl-s3: 0.75rem;
+  --digipl-s4: 1rem;
+  --digipl-s5: 1.5rem;
+  --digipl-s6: 2rem;
+  --digipl-s7: 3rem;
+
+  /* Radius / Shadow */
+  --digipl-r-sm: 6px;
+  --digipl-r-md: 10px;
+  --digipl-r-lg: 16px;
+  --digipl-r-full: 999px;
+  --digipl-shadow-sm: 0 1px 2px rgba(2, 51, 78, .08), 0 1px 3px rgba(2, 51, 78, .06);
+  --digipl-shadow-md: 0 6px 16px -6px rgba(2, 51, 78, .18), 0 2px 6px rgba(2, 51, 78, .08);
+  --digipl-shadow-lg: 0 18px 40px -14px rgba(2, 51, 78, .3), 0 4px 10px rgba(2, 51, 78, .08);
+
+  /* Focus ring */
+  --digipl-ring: 0 0 0 3px rgba(2, 51, 78, .22);
+  --digipl-ring-accent: 0 0 0 3px rgba(194, 37, 40, .22);
+
+  --digipl-transition: 160ms cubic-bezier(.4, 0, .2, 1);
+  /* لون حرفي رسمي ثابت في الوضعين (شعار/أزرار) */
+  --digipl-logo-red: #C22528;
+  --digipl-logo-navy: #02334E;
+  --digipl-accent-text: #9c1a1f;   /* نص أكسنت على فاتح */
+  --digipl-danger-text: #b02126;
+  color-scheme: light;
+  /* خلفية زجاجية محيطة — تظهر خلف الويدجات ليظهر التمويه */
+  --digipl-ambient:
+    radial-gradient(1100px 620px at 88% -12%, rgba(10, 74, 110, .10), transparent 62%),
+    radial-gradient(900px 560px at -8% 112%, rgba(194, 37, 40, .05), transparent 58%),
+    radial-gradient(720px 420px at 45% -30%, rgba(10, 74, 110, .06), transparent 60%);
+}
+
+/* ---------- Dark tokens ---------- */
+[data-theme="dark"] {
+  --digipl-primary: #0b4a6b;
+  --digipl-primary-hi: #2f86b4;
+  --digipl-primary-lo: #05293f;
+  --digipl-accent: #C22528;
+  --digipl-accent-hi: #d6404a;
+  --digipl-accent-lo: #8f1a1f;
+
+  /* Solid fills are light in dark mode → dark foreground keeps contrast */
+  --digipl-on-primary: #ffffff;
+  --digipl-on-accent: #ffffff;
+
+  --digipl-bg: #08131c;
+  --digipl-surface: #0f2130;
+  --digipl-surface-2: #15293a;
+  --digipl-border: #1e3a4f;
+  --digipl-border-strong: #2c4d66;
+  --digipl-text: #e7eef4;
+  --digipl-text-soft: #a9bfd0;
+  --digipl-text-muted: #6f8ea3;
+
+  --digipl-success: #4ade80;
+  --digipl-success-soft: #123426;
+  --digipl-warning: #fbbf24;
+  --digipl-warning-soft: #3a2c0d;
+  --digipl-danger: #C22528;
+  --digipl-danger-soft: rgba(194, 37, 40, .14);
+  --digipl-danger-text: #ff9d97;
+  --digipl-accent-text: #ffa89e;
+  --digipl-logo-red: #C22528;
+  --digipl-logo-navy: #2f86b4;
+  --digipl-info: #7ab0ff;
+  --digipl-info-soft: #14294a;
+
+  --digipl-primary-soft: #14303f;
+  --digipl-accent-soft: #401a18;
+
+  --digipl-shadow-sm: 0 1px 2px rgba(0, 0, 0, .4);
+  --digipl-shadow-md: 0 8px 20px -8px rgba(0, 0, 0, .55);
+  --digipl-shadow-lg: 0 20px 45px -15px rgba(0, 0, 0, .7);
+  --digipl-ring: 0 0 0 3px rgba(47, 134, 180, .30);
+  --digipl-ring-accent: 0 0 0 3px rgba(194, 37, 40, .30);
+  color-scheme: dark;
+  --digipl-ambient:
+    radial-gradient(1200px 700px at 90% -10%, rgba(47, 134, 180, .16), transparent 60%),
+    radial-gradient(1000px 640px at -10% 110%, rgba(194, 37, 40, .10), transparent 60%),
+    radial-gradient(760px 460px at 40% -20%, rgba(47, 134, 180, .10), transparent 62%);
+}
+
+/* ---------- Base ---------- */
+*, *::before, *::after { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  font-family: var(--digipl-font);
+  font-size: var(--digipl-fs-md);
+  line-height: var(--digipl-lh);
+  color: var(--digipl-text);
+  background-color: var(--digipl-bg);
+  background-image: var(--digipl-ambient, none);
+  background-repeat: no-repeat;
+  transition: background var(--digipl-transition), color var(--digipl-transition);
+  -webkit-font-smoothing: antialiased;
+}
+@media (min-width: 901px) { body { background-attachment: fixed; } }
+h1, h2, h3, h4, h5, h6 { margin: 0 0 var(--digipl-s3); line-height: 1.25; font-weight: 700; color: var(--digipl-text); }
+p { margin: 0 0 var(--digipl-s4); }
+a { color: var(--digipl-primary-hi); text-decoration: none; }
+a:hover { text-decoration: underline; }
+img, svg { max-width: 100%; vertical-align: middle; }
+button { font-family: inherit; }
+:focus-visible { outline: none; box-shadow: var(--digipl-ring); border-radius: var(--digipl-r-sm); }
+::selection { background: var(--digipl-accent); color: #fff; }
+
+/* Scrollbars */
+* { scrollbar-width: thin; scrollbar-color: var(--digipl-border-strong) transparent; }
+*::-webkit-scrollbar { width: 10px; height: 10px; }
+*::-webkit-scrollbar-thumb { background: var(--digipl-border-strong); border-radius: 8px; }
+*::-webkit-scrollbar-track { background: transparent; }
+
+/* ---------- Theme / Fullscreen utilities ---------- */
+.digipl-theme-toggle, .digipl-fullscreen-toggle {
+  display: inline-flex; align-items: center; gap: var(--digipl-s2);
+  border: 1px solid var(--digipl-border);
+  background: var(--digipl-surface);
+  color: var(--digipl-text-soft);
+  height: 38px; padding: 0 var(--digipl-s3);
+  border-radius: var(--digipl-r-full);
+  font-size: var(--digipl-fs-sm); font-weight: 600;
+  cursor: pointer; transition: var(--digipl-transition);
+}
+.digipl-theme-toggle:hover, .digipl-fullscreen-toggle:hover { border-color: var(--digipl-border-strong); color: var(--digipl-text); transform: translateY(-1px); }
+.digipl-icon { width: 1.15em; height: 1.15em; flex: none; }
+html:not([data-theme="dark"]) .digipl-icon--moon { display: none; }
+html[data-theme="dark"] .digipl-icon--sun { display: none; }
+
+/* Fullscreen layout helper (active state class set by JS) */
+:fullscreen { background: var(--digipl-bg); }
+
+/* ---------- Layout utilities ---------- */
+.digipl-row { display: flex; flex-wrap: wrap; gap: var(--digipl-s4); }
+.digipl-col { flex: 1 1 0; min-width: 0; }
+.digipl-gap-0 { gap: 0; } .digipl-gap-1 { gap: var(--digipl-s1); } .digipl-gap-2 { gap: var(--digipl-s2); }
+.digipl-gap-3 { gap: var(--digipl-s3); } .digipl-gap-4 { gap: var(--digipl-s4); }
+.digipl-mt-1 { margin-top: var(--digipl-s1); } .digipl-mt-2 { margin-top: var(--digipl-s2); }
+.digipl-mt-3 { margin-top: var(--digipl-s3); } .digipl-mt-4 { margin-top: var(--digipl-s4); } .digipl-mt-5 { margin-top: var(--digipl-s5); }
+.digipl-mb-1 { margin-bottom: var(--digipl-s1); } .digipl-mb-2 { margin-bottom: var(--digipl-s2); }
+.digipl-mb-3 { margin-bottom: var(--digipl-s3); } .digipl-mb-4 { margin-bottom: var(--digipl-s4); }
+.digipl-flex { display: flex; align-items: center; }
+.digipl-between { justify-content: space-between; }
+.digipl-center { justify-content: center; }
+.digipl-wrap { flex-wrap: wrap; }
+.digipl-grow { flex: 1 1 auto; min-width: 0; }
+.digipl-text-center { text-align: center; }
+.digipl-text-muted { color: var(--digipl-text-muted); }
+.digipl-muted { color: var(--digipl-text-muted); font-size: var(--digipl-fs-sm); }
+.digipl-hide { display: none !important; }
+.digipl-surface { background: var(--digipl-surface); border: 1px solid var(--digipl-border); border-radius: var(--digipl-r-md); }
+
+/* ---------- RTL / direction toggle ---------- */
+.digipl-dir-toggle {
+  display: inline-flex; align-items: center; justify-content: center;
+  border: 1px solid var(--digipl-border); background: var(--digipl-surface);
+  color: var(--digipl-text-soft); height: 38px; padding: 0 14px;
+  border-radius: var(--digipl-r-full); font-size: 12px; font-weight: 800;
+  letter-spacing: .06em; cursor: pointer; transition: var(--digipl-transition);
+}
+.digipl-dir-toggle:hover { border-color: var(--digipl-border-strong); color: var(--digipl-text); }
+html[dir="rtl"] { direction: rtl; }
+html[dir="ltr"] { direction: ltr; }
+html[dir="rtl"] body, html[dir="ltr"] body { direction: inherit; text-align: start; }
+
+/* ---------- color-scheme (select/options/scrollbars) ---------- */
+:root { color-scheme: light; }
+[data-theme="dark"] { color-scheme: dark; }

@@ -1,0 +1,11 @@
+# DCP — Desktop Connector Platform
+
+DCP securely connects a user's own computers to AI clients. DCP Cloud coordinates identity, device presence, pairing, scopes and signaling. Execution and final authorization remain on DCP Local.
+
+Official cloud: https://dcp.digipl.com
+Public pages: /security, /developers, /docs, /privacy, /terms
+Account portal: /login and /register
+
+Cloud runtime: PHP + MySQL on shared hosting. No cloud-side shell execution, persistent worker, Node.js, Python, Go, Docker or Redis dependency.
+
+The public MCP endpoint and OAuth authorization server are not enabled in this Phase 1 release. Do not assume remote file/process tools are available.

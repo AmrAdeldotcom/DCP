@@ -1,0 +1,889 @@
+openapi: 3.1.0
+info:
+  title: DCP Local ↔ DCP Cloud API
+  version: 1.0.2-dc17
+  description: >-
+    Device identity, account linking, invitations, target-generated pairing PINs, device snapshots,
+    account-wide usage rollups, signaling-only connections and encrypted External Agent transport.
+    Cloud is a coordination plane only: it does not execute commands, open PTYs, read target files
+    or decrypt External Agent payloads. Current public API authentication uses scoped bearer tokens;
+    OAuth 2.1 / PKCE and public MCP authorization are not enabled in this release.
+servers:
+  - url: https://dcp.digipl.com/api/v1
+    description: Official DiGiPL Cloud
+security: []
+paths:
+  /health:
+    get:
+      summary: Cloud and database health
+      responses:
+        '200':
+          description: Health status
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Health' }
+  /devices/anonymous/register:
+    post:
+      summary: Register a new anonymous DCP Local device
+      description: Returns a raw device bearer token once. Cloud stores only its keyed hash.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                label: { type: string, maxLength: 120 }
+                platform: { type: string, maxLength: 80 }
+              required: [label, platform]
+      responses:
+        '201':
+          description: Device identity created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  device_id: { $ref: '#/components/schemas/Uuid' }
+                  device_token: { type: string, minLength: 64, maxLength: 128 }
+                required: [device_id, device_token]
+                additionalProperties: false
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /devices/link-account:
+    post:
+      summary: Link a device to an authenticated user account
+      security: [{ DeviceBearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                account_token: { type: string, minLength: 40, maxLength: 256 }
+              required: [account_token]
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /devices/unlink-account:
+    post:
+      summary: Unlink the current device from its account without deleting device identity
+      security: [{ DeviceBearer: [] }]
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /devices/heartbeat:
+    post:
+      summary: Update device presence and receive pairing snapshots
+      security: [{ DeviceBearer: [] }]
+      responses:
+        '200':
+          description: Presence acknowledged
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: { type: boolean }
+                  server_time: { type: string, format: date-time }
+                  devices: { type: array, items: { $ref: '#/components/schemas/PairedDevice' } }
+                  pairing_requests: { type: array, items: { $ref: '#/components/schemas/PairingRequest' } }
+                required: [ok, server_time, devices, pairing_requests]
+                additionalProperties: true
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /devices/usage:
+    post:
+      summary: Synchronize a compact monthly usage counter from an account-linked device
+      description: Accepts only the device's month and monotonic request count. No prompts, commands, request bodies or model payloads are sent.
+      security: [{ DeviceBearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                month: { type: string, pattern: '^\d{4}-(0[1-9]|1[0-2])$' }
+                requests: { type: integer, minimum: 0, maximum: 2000000000 }
+              required: [month, requests]
+      responses:
+        '202':
+          description: Usage snapshot accepted
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  accepted: { type: boolean, const: true }
+                  device_id: { $ref: '#/components/schemas/Uuid' }
+                  month: { type: string }
+                  requests: { type: integer }
+                required: [accepted, device_id, month, requests]
+                additionalProperties: false
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409':
+          description: Device must be linked to an account before its usage can be aggregated
+        '422':
+          description: Invalid month or request count
+  /pairing-codes:
+    post:
+      summary: Create a one-time invitation code for the current device
+      security: [{ DeviceBearer: [] }]
+      responses:
+        '201':
+          description: One-time invitation code created; expires in 24 hours
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code: { type: string, minLength: 8, maxLength: 64 }
+                  expires_in: { type: integer, const: 86400 }
+                required: [code, expires_in]
+                additionalProperties: false
+  /pairing-pin:
+    get:
+      summary: Get the current 30-second device-bound PIN
+      security: [{ DeviceBearer: [] }]
+      responses:
+        '200':
+          description: Current short-lived PIN
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  pin: { type: string, pattern: '^[0-9]{6}$' }
+                  expires_in: { type: integer, const: 30 }
+                required: [pin, expires_in]
+                additionalProperties: false
+  /pairing-requests:
+    get:
+      summary: List pending pairing requests for the current device
+      security: [{ DeviceBearer: [] }]
+      responses:
+        '200':
+          description: Pending requests
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  requests: { type: array, items: { $ref: '#/components/schemas/PairingRequest' } }
+                required: [requests]
+                additionalProperties: false
+    post:
+      summary: Submit a pairing request using an invitation code and current PIN
+      security: [{ DeviceBearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                code: { type: string, minLength: 8, maxLength: 64 }
+                pin: { type: string, pattern: '^[0-9]{6}$' }
+                owner_device_id: { $ref: '#/components/schemas/Uuid' }
+              required: [code, pin, owner_device_id]
+      responses:
+        '201': { $ref: '#/components/responses/Ok' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /pairing-requests/{requestId}/decision:
+    post:
+      summary: Approve or reject a pairing request on the owner device
+      security: [{ DeviceBearer: [] }]
+      parameters:
+        - $ref: '#/components/parameters/RequestId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                accept: { type: boolean }
+                scopes:
+                  type: array
+                  uniqueItems: true
+                  maxItems: 32
+                  items: { type: string, maxLength: 64 }
+              required: [accept]
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /paired-devices:
+    get:
+      summary: List devices paired with the current device
+      security: [{ DeviceBearer: [] }]
+      responses:
+        '200':
+          description: Paired device list
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  devices: { type: array, items: { $ref: '#/components/schemas/PairedDevice' } }
+                required: [devices]
+                additionalProperties: false
+  /paired-devices/{deviceId}/revoke:
+    post:
+      summary: Revoke an active pairing
+      security: [{ DeviceBearer: [] }]
+      parameters:
+        - $ref: '#/components/parameters/DeviceId'
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /paired-devices/{deviceId}/permissions:
+    put:
+      summary: Update granted scopes for a paired device
+      security: [{ DeviceBearer: [] }]
+      parameters:
+        - $ref: '#/components/parameters/DeviceId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                scopes: { type: array, minItems: 1, maxItems: 32, uniqueItems: true, items: { type: string, maxLength: 64 } }
+              required: [scopes]
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /paired-devices/{deviceId}/presence:
+    post:
+      summary: Pause or resume presence sharing for a paired device
+      security: [{ DeviceBearer: [] }]
+      parameters:
+        - $ref: '#/components/parameters/DeviceId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                paused: { type: boolean }
+              required: [paused]
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+  /connections/request:
+    post:
+      summary: Request a device-to-device signaling connection
+      security: [{ DeviceBearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                target_device: { $ref: '#/components/schemas/Uuid' }
+              required: [target_device]
+      responses:
+        '201': { $ref: '#/components/responses/Ok' }
+  /connections/{requestId}/signal:
+    post:
+      summary: Submit an opaque encrypted signaling envelope
+      security: [{ DeviceBearer: [] }]
+      parameters:
+        - $ref: '#/components/parameters/RequestId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                envelope: { type: string, minLength: 1, maxLength: 32768 }
+              required: [envelope]
+      responses:
+        '202': { $ref: '#/components/responses/Ok' }
+  /connections/{requestId}/signals:
+    get:
+      summary: Poll opaque encrypted signaling envelopes
+      security: [{ DeviceBearer: [] }]
+      parameters:
+        - $ref: '#/components/parameters/RequestId'
+        - name: after
+          in: query
+          schema: { type: integer, minimum: 0, default: 0 }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+  /external-agent/public-keys:
+    get:
+      summary: Get enabled device gateway public keys for browser session setup
+      responses:
+        '200':
+          description: Public key directory; no private key material
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  keys:
+                    type: array
+                    maxItems: 32
+                    items:
+                      type: object
+                      properties:
+                        key_id: { type: string, pattern: '^[a-f0-9]{64}$' }
+                        public_key: { type: string, maxLength: 8192 }
+                      required: [key_id, public_key]
+                      additionalProperties: false
+                required: [keys]
+                additionalProperties: false
+  /external-agent/sessions:
+    post:
+      summary: Request a browser agent session using a device PIN
+      description: Creates a pending session; owner approval in DCP Local is still required. Only workspace.read is supported.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                pin: { type: string, pattern: '^[0-9]{6}$' }
+                agent_identity: { type: string, pattern: '^[a-zA-Z0-9_.:-]{2,120}$' }
+                agent_label: { type: string, minLength: 1, maxLength: 120 }
+                session_token: { type: string, pattern: '^[a-f0-9]{64}$' }
+                wrapped_keys:
+                  type: array
+                  maxItems: 32
+                  items:
+                    type: object
+                    additionalProperties: false
+                    properties:
+                      key_id: { type: string, pattern: '^[a-f0-9]{64}$' }
+                      wrapped_key: { type: string, minLength: 128, maxLength: 2048 }
+                    required: [key_id, wrapped_key]
+                requested_scopes: { type: array, items: { type: string, enum: [workspace.read] }, minItems: 1, maxItems: 1 }
+              required: [pin, agent_identity, agent_label, session_token, wrapped_keys, requested_scopes]
+      responses:
+        '201': { $ref: '#/components/responses/Ok' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /external-agent/sessions/{sessionId}:
+    get:
+      summary: Read browser agent session status
+      security: [{ ExternalAgentSessionBearer: [] }]
+      parameters:
+        - $ref: '#/components/parameters/SessionId'
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /external-agent/sessions/{sessionId}/requests:
+    post:
+      summary: Submit an encrypted browser-agent request
+      security: [{ ExternalAgentSessionBearer: [] }]
+      parameters:
+        - $ref: '#/components/parameters/SessionId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                request_id: { $ref: '#/components/schemas/Uuid' }
+                ciphertext: { type: string, minLength: 24, maxLength: 87384 }
+                iv: { type: string, minLength: 16, maxLength: 32 }
+              required: [request_id, ciphertext, iv]
+      responses:
+        '202': { $ref: '#/components/responses/Ok' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /external-agent/sessions/{sessionId}/results:
+    get:
+      summary: Poll encrypted browser-agent results
+      security: [{ ExternalAgentSessionBearer: [] }]
+      parameters:
+        - $ref: '#/components/parameters/SessionId'
+        - name: after
+          in: query
+          schema: { type: integer, minimum: 0, default: 0 }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+    post:
+      summary: Submit an encrypted result from DCP Local
+      security: [{ DeviceBearer: [] }]
+      parameters:
+        - $ref: '#/components/parameters/SessionId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                request_id: { $ref: '#/components/schemas/Uuid' }
+                ciphertext: { type: string, minLength: 24, maxLength: 349528 }
+                iv: { type: string, minLength: 16, maxLength: 32 }
+                status: { type: string, enum: [completed, failed] }
+                duration_ms: { type: integer, minimum: 0, maximum: 120000 }
+              required: [request_id, ciphertext, iv, status]
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /external-agent/gateway:
+    post:
+      summary: Register or rotate a device's RSA-3072 public key
+      security: [{ DeviceBearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                public_key: { type: string, minLength: 512, maxLength: 8192 }
+              required: [public_key]
+      responses:
+        '201': { $ref: '#/components/responses/Ok' }
+        '422': { $ref: '#/components/responses/InvalidInput' }
+  /external-agent/status:
+    get:
+      summary: Read local device gateway status
+      security: [{ DeviceBearer: [] }]
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+  /external-agent/requests:
+    get:
+      summary: List pending browser-agent requests for owner approval
+      security: [{ DeviceBearer: [] }]
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+  /external-agent/sessions/{sessionId}/decision:
+    post:
+      summary: Approve or deny a browser-agent session on the owner device
+      security: [{ DeviceBearer: [] }]
+      parameters:
+        - $ref: '#/components/parameters/SessionId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                accept: { type: boolean }
+                scopes: { type: array, items: { type: string, enum: [workspace.read] }, maxItems: 1 }
+              required: [accept]
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /external-agent/inbox:
+    get:
+      summary: Poll encrypted requests for DCP Local
+      security: [{ DeviceBearer: [] }]
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+  /external-agent/sessions/{sessionId}/validate:
+    post:
+      summary: Validate an approved session before local processing
+      security: [{ DeviceBearer: [] }]
+      parameters:
+        - $ref: '#/components/parameters/SessionId'
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /external-agent/sessions/{sessionId}/revoke:
+    post:
+      summary: Revoke one browser-agent session
+      security: [{ DeviceBearer: [] }]
+      parameters:
+        - $ref: '#/components/parameters/SessionId'
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+  /external-agent/kill-switch:
+    post:
+      summary: Disable the device gateway and revoke all active sessions
+      security: [{ DeviceBearer: [] }]
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+  /external-agent/audit:
+    get:
+      summary: Read the device owner's External Agent audit log
+      security: [{ DeviceBearer: [] }]
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+
+  /register:
+    post:
+      summary: Create a DCP Cloud account
+      description: Public account registration. Passwords must be at least 12 characters. Returns a bearer account token once.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                email: { type: string, format: email }
+                password: { type: string, minLength: 12, maxLength: 200 }
+                display_name: { type: string, maxLength: 120 }
+              required: [email, password]
+      responses:
+        '201': { $ref: '#/components/responses/Ok' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Invalid' }
+  /login:
+    post:
+      summary: Sign in to a DCP Cloud account
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                email: { type: string, format: email }
+                password: { type: string, minLength: 1, maxLength: 200 }
+              required: [email, password]
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /devices/register:
+    post:
+      summary: Register a device for the authenticated account
+      security: [{ UserBearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                label: { type: string, maxLength: 120 }
+                platform: { type: string, maxLength: 40 }
+              required: [label, platform]
+      responses:
+        '201': { $ref: '#/components/responses/Ok' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /devices:
+    get:
+      summary: List devices registered to the authenticated account
+      security: [{ UserBearer: [] }]
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /devices/snapshot:
+    post:
+      summary: Compatibility alias for the compact device snapshot endpoint
+      description: Read-only target snapshot. It does not extend last_seen or execute a command.
+      security: [{ DeviceBearer: [] }]
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /public/device-map:
+    get:
+      summary: Read consented approximate device locations
+      description: Public map visibility is controlled by the site setting and each device owner's explicit consent. Only rounded coordinates and grouped counts are returned; raw IP addresses and device identifiers are not exposed.
+      responses:
+        '200':
+          description: Approximate consented location clusters
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: { type: boolean }
+                  markers:
+                    type: array
+                    maxItems: 120
+                    items:
+                      type: object
+                      properties:
+                        lat: { type: number, minimum: -90, maximum: 90 }
+                        lon: { type: number, minimum: -180, maximum: 180 }
+                        count: { type: integer, minimum: 1 }
+                      required: [lat, lon, count]
+                required: [ok, markers]
+  /remote-terminal-requests:
+    post:
+      summary: Request target-side terminal execution
+      description: Internal DCP device API. Requires an existing terminal.full pairing grant. The Cloud stores the request and dispatch envelope; the target DCP Local verifies the grant and executes as the logged-in OS user. The Cloud never executes the command.
+      x-dcp-access: internal-device-api
+      security: [{ DeviceBearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                target_device: { $ref: '#/components/schemas/Uuid' }
+                command: { type: string, minLength: 1, maxLength: 12000 }
+                cwd: { type: string, maxLength: 2048 }
+                shell: { type: string, enum: [default, bash, zsh, sh, cmd, powershell] }
+                timeout_seconds: { type: integer, minimum: 1, maximum: 120 }
+              required: [target_device, command]
+      responses:
+        '202': { $ref: '#/components/responses/Ok' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /remote-terminal-requests/inbox:
+    get:
+      summary: Poll pending target-side terminal requests
+      x-dcp-access: internal-device-api
+      security: [{ DeviceBearer: [] }]
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+  /remote-terminal-requests/{requestId}:
+    get:
+      summary: Read terminal request and signed result status
+      x-dcp-access: internal-device-api
+      security: [{ DeviceBearer: [] }]
+      parameters: [{ $ref: '#/components/parameters/RequestId' }]
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /remote-terminal-requests/{requestId}/decision:
+    post:
+      summary: Approve or reject a pending terminal request on the target
+      x-dcp-access: internal-device-api
+      security: [{ DeviceBearer: [] }]
+      parameters: [{ $ref: '#/components/parameters/RequestId' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties: { accept: { type: boolean } }
+              required: [accept]
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /remote-terminal-requests/{requestId}/dispatch:
+    post:
+      summary: Issue a signed one-time dispatch envelope after target authorization
+      x-dcp-access: internal-device-api
+      security: [{ DeviceBearer: [] }]
+      parameters: [{ $ref: '#/components/parameters/RequestId' }]
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /remote-terminal-requests/{requestId}/result:
+    post:
+      summary: Submit the target device's signed terminal result
+      x-dcp-access: internal-device-api
+      security: [{ DeviceBearer: [] }]
+      parameters: [{ $ref: '#/components/parameters/RequestId' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /signing-key:
+    get:
+      summary: Read the Cloud Ed25519 terminal-envelope verification key
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+  /device/signing-key:
+    post:
+      summary: Register the target device's Ed25519 public signing key
+      x-dcp-access: internal-device-api
+      security: [{ DeviceBearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties: { public_key: { type: string, format: byte } }
+              required: [public_key]
+      responses:
+        '201': { $ref: '#/components/responses/Ok' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /terminal-connections/request:
+    post:
+      summary: Request signaling-only terminal WebRTC connection
+      x-dcp-access: internal-device-api
+      security: [{ DeviceBearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties: { target_device: { $ref: '#/components/schemas/Uuid' } }
+              required: [target_device]
+      responses:
+        '201': { $ref: '#/components/responses/Ok' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /terminal-connections/inbox:
+    get:
+      summary: List target-side terminal connection requests
+      x-dcp-access: internal-device-api
+      security: [{ DeviceBearer: [] }]
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+  /terminal-connections/{requestId}/authorize:
+    get:
+      summary: Revalidate signaling and terminal.full grants
+      x-dcp-access: internal-device-api
+      security: [{ DeviceBearer: [] }]
+      parameters: [{ $ref: '#/components/parameters/RequestId' }]
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /terminal-connections/{requestId}/signal:
+    post:
+      summary: Submit a WebRTC signaling envelope without decrypting it on Cloud
+      x-dcp-access: internal-device-api
+      security: [{ DeviceBearer: [] }]
+      parameters: [{ $ref: '#/components/parameters/RequestId' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties: { envelope: { type: string, maxLength: 32768 } }
+              required: [envelope]
+      responses:
+        '202': { $ref: '#/components/responses/Ok' }
+  /terminal-connections/{requestId}/signals:
+    get:
+      summary: Poll opaque WebRTC signaling envelopes
+      x-dcp-access: internal-device-api
+      security: [{ DeviceBearer: [] }]
+      parameters: [{ $ref: '#/components/parameters/RequestId' }]
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+components:
+  securitySchemes:
+    UserBearer:
+      type: http
+      scheme: bearer
+      bearerFormat: DCP account token
+    DeviceBearer:
+      type: http
+      scheme: bearer
+      bearerFormat: DCP device token
+    ExternalAgentSessionBearer:
+      type: http
+      scheme: bearer
+      bearerFormat: one-time browser session token
+  parameters:
+    DeviceId:
+      name: deviceId
+      in: path
+      required: true
+      schema: { $ref: '#/components/schemas/Uuid' }
+    RequestId:
+      name: requestId
+      in: path
+      required: true
+      schema: { $ref: '#/components/schemas/Uuid' }
+    SessionId:
+      name: sessionId
+      in: path
+      required: true
+      schema: { $ref: '#/components/schemas/Uuid' }
+  schemas:
+    Uuid: { type: string, format: uuid, minLength: 36, maxLength: 36 }
+    Health:
+      type: object
+      properties:
+        ok: { type: boolean }
+        database: { type: string, enum: [ok, error] }
+        schema: { type: string, enum: [ok, error] }
+      required: [ok, database, schema]
+      additionalProperties: true
+    PairingRequest:
+      type: object
+      properties:
+        id: { $ref: '#/components/schemas/Uuid' }
+        owner_device: { $ref: '#/components/schemas/Uuid' }
+        requester_device: { $ref: '#/components/schemas/Uuid' }
+        status: { type: string, enum: [pending, accepted, rejected, expired] }
+        created_at: { type: string, format: date-time }
+        expires_at: { type: string, format: date-time }
+      required: [id, owner_device, requester_device, status]
+      additionalProperties: true
+    PairedDevice:
+      type: object
+      properties:
+        id: { $ref: '#/components/schemas/Uuid' }
+        label: { type: string, maxLength: 120 }
+        platform: { type: string, maxLength: 80 }
+        scopes: { type: array, items: { type: string } }
+        online: { type: boolean }
+        presence_paused: { type: boolean }
+      required: [id, label, platform]
+      additionalProperties: true
+    Error:
+      type: object
+      properties:
+        error: { type: string }
+        message: { type: string }
+        retryable: { type: boolean }
+        correlation_id: { type: string }
+      required: [error]
+      additionalProperties: true
+  responses:
+    Ok:
+      description: Operation completed
+      content:
+        application/json:
+          schema: { type: object, additionalProperties: true }
+    Unauthorized:
+      description: Missing, invalid, expired or revoked token
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Forbidden:
+      description: Scope or owner authorization denied
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Conflict:
+      description: Replay or duplicate request
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Invalid:
+      description: Invalid input
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    RateLimited:
+      description: Rate limit exceeded
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    InvalidInput:
+      description: Invalid request body
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }

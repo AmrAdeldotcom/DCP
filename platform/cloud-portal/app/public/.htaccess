@@ -1,0 +1,16 @@
+Options -Indexes
+DirectoryIndex index.php
+RewriteEngine On
+<FilesMatch "^[.]">
+  Require all denied
+</FilesMatch>
+<FilesMatch "[.](sql|md|log|bak|old|zip|tar|gz|env)$">
+  Require all denied
+</FilesMatch>
+RewriteRule ^(?:app|legacy|database|config|views|resources|var)(?:/|$) - [F,L,NC]
+RewriteRule ^\.well-known/(.*)$ index.php [QSA,L]
+RewriteRule ^(?!index[.]php$|default[.]php$).*\.php$ - [F,L,NC]
+RewriteRule (^|/)[.] - [F,L]
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^ index.php [QSA,L]

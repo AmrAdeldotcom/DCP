@@ -1,0 +1,28 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/v1/server-card.schema.json",
+  "name": "com.digipl/dcp-cloud",
+  "title": "DCP Cloud",
+  "version": "0.17.0",
+  "description": "DCP device identity and connection coordination. Remote MCP transport is not enabled yet.",
+  "websiteUrl": "https://dcp.digipl.com/",
+  "repository": {
+    "url": "https://github.com/AmrAdeldotcom/DCP",
+    "source": "github"
+  },
+  "icons": [
+    {
+      "src": "https://dcp.digipl.com/favicon.svg",
+      "mimeType": "image/svg+xml",
+      "sizes": [
+        "any"
+      ]
+    }
+  ],
+  "_meta": {
+    "com.digipl/dcp": {
+      "status": "discovery-only",
+      "remoteTransport": "not-enabled",
+      "documentation": "https://dcp.digipl.com/docs"
+    }
+  }
+}
