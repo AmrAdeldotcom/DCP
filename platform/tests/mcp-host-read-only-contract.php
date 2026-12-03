@@ -15,3 +15,5 @@ $failed=0;
 foreach($checks as $name=>$ok){echo ($ok?'PASS':'FAIL').': '.$name.PHP_EOL;if(!$ok)$failed++;}
 echo 'DCP_MCP_READ_ONLY_CONTRACT='.count($checks).' checks, '.$failed.' failed'.PHP_EOL;
 if($failed>0)exit(1);
+
+require __DIR__.'/chatgpt-secure-mcp-tunnel-contract.php';

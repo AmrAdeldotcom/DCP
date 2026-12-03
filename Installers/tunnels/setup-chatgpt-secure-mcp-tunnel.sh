@@ -63,7 +63,8 @@ if [[ "$ROTATE_TOKEN" -eq 1 && -s "$MCP_TOKEN_ID_FILE" ]]; then
 fi
 
 if [[ ! -s "$MCP_TOKEN_FILE" || ! -s "$MCP_TOKEN_ID_FILE" ]]; then
-  TOKEN_OUTPUT="$("$PHP_BIN" "$PLATFORM_DIR/bin/mcp-token.php" "ChatGPT Secure MCP Tunnel" "platform.read,resource.discover,resource.invoke,browser.read,browser.interact")"
+  MCP_SCOPES="${DCP_MCP_SCOPES:-platform.read,terminal.safe-read,filesystem.read,resource.discover,resource.invoke,memory.read,browser.read}"
+  TOKEN_OUTPUT="$("$PHP_BIN" "$PLATFORM_DIR/bin/mcp-token.php" "ChatGPT Secure MCP Tunnel" "$MCP_SCOPES")"
   TOKEN_ID="$(printf '%s\n' "$TOKEN_OUTPUT" | sed -n 's/^ID: *//p' | head -n 1)"
   MCP_TOKEN="$(printf '%s\n' "$TOKEN_OUTPUT" | sed -n 's/^Bearer token: *//p' | head -n 1)"
   unset TOKEN_OUTPUT
@@ -111,15 +112,15 @@ chmod 600 "$PROFILE_FILE"
 echo "DCP ChatGPT Secure MCP Tunnel profile created."
 echo "Profile: $PROFILE_FILE"
 echo "Runtime key: protected file (not printed)"
-echo "DCP MCP token: protected file (not printed); scopes: platform.read, resource.discover, resource.invoke, browser.read, browser.interact"
+echo "DCP MCP token: protected file (not printed); newly created with the selected scopes or reused unchanged."
 echo "Local MCP target: http://127.0.0.1:60776/mcp"
 echo "No tunnel runtime was started."
 
 if command -v tunnel-client >/dev/null 2>&1; then
   echo "Running tunnel-client doctor..."
-  tunnel-client doctor --profile-file "$PROFILE_FILE" --explain
+  MCP_OAUTH_DISCOVERY=disabled tunnel-client doctor --profile-file "$PROFILE_FILE" --explain
   echo "When doctor passes, start with:"
-  echo "  tunnel-client run --profile-file '$PROFILE_FILE'"
+  echo "  MCP_OAUTH_DISCOVERY=disabled tunnel-client run --profile-file '$PROFILE_FILE'"
 else
   echo "Install tunnel-client with: brew install openai/tools/tunnel-client"
   echo "Then validate with: tunnel-client doctor --profile-file '$PROFILE_FILE' --explain"
