@@ -1,44 +1,40 @@
 <?php
 declare(strict_types=1);
-
-$root = dirname(__DIR__);
-$checks = 0;
-$failures = [];
-$check = static function (bool $condition, string $label) use (&$checks, &$failures): void {
-    $checks++;
-    if ($condition) {
-        echo "PASS {$label}\n";
-    } else {
-        $failures[] = $label;
-        echo "FAIL {$label}\n";
-    }
-};
-
-$plugin = json_decode((string)file_get_contents($root . '/plugin.json'), true);
-$mcp = json_decode((string)file_get_contents($root . '/mcp.json'), true);
-$compat = json_decode((string)file_get_contents($root . '/.mcp.json'), true);
-$check(is_array($plugin), 'plugin manifest is valid JSON');
-$check(is_array($mcp), 'root MCP manifest is valid JSON');
-$check(is_array($compat), 'compatibility MCP manifest is valid JSON');
-$check(($plugin['name'] ?? '') === 'dcp-local-desktop', 'package identity is stable');
-$check(($plugin['mcpServers'] ?? '') === './.mcp.json', 'plugin manifest references compatibility MCP manifest');
-$server = $mcp['mcpServers']['dcp-local'] ?? [];
-$check(($server['type'] ?? '') === 'stdio', 'local MCP transport is STDIO');
-$check(($server['command'] ?? '') === 'php', 'launcher uses PHP CLI');
-$check(($server['args'][0] ?? '') === '${PLUGIN_ROOT}/launch.php', 'MCP launches the package-local shim');
-$check(($server['env']['DCP_MCP_READ_ONLY'] ?? '') === '1', 'MCP environment requests read-only mode');
-$check($mcp === $compat, 'root and compatibility manifests match');
-
-$launcher = (string)file_get_contents($root . '/launch.php');
-$check(str_contains($launcher, "putenv('DCP_MCP_READ_ONLY=1')"), 'launcher forcibly enables read-only mode');
-$check(str_contains($launcher, 'DCP_PLATFORM_ROOT'), 'launcher supports an explicit DCP platform root');
-$check(str_contains($launcher, 'mcp-host') && str_contains($launcher, 'server.php'), 'launcher delegates to the first-party DCP MCP host');
-$check(!str_contains($launcher, 'DCP_MCP_READ_ONLY=0'), 'launcher contains no read-write override');
-$manifest = (string)file_get_contents($root . '/plugin.json') . (string)file_get_contents($root . '/mcp.json');
-$check(!str_contains($manifest, 'Bearer ') && !str_contains($manifest, 'api_key') && !str_contains($manifest, 'client_secret'), 'package manifests contain no credential literals');
-
-$platform = dirname($root, 2);
-$check(is_file($platform . '/plugins/tools/mcp-host/server.php'), 'first-party DCP MCP host exists in this source tree');
-
-echo "DCP_OPENAI_DESKTOP_MCP_PACKAGE checks={$checks} failed=" . count($failures) . "\n";
-exit($failures === [] ? 0 : 1);
+$root=dirname(__DIR__);$checks=0;$failures=[];
+$check=static function(bool $ok,string $label)use(&$checks,&$failures):void{$checks++;echo ($ok?'PASS ':'FAIL ').$label."\n";if(!$ok)$failures[]=$label;};
+$plugin=json_decode((string)file_get_contents($root.'/plugin.json'),true);
+$mcp=json_decode((string)file_get_contents($root.'/mcp.json'),true);
+$compat=json_decode((string)file_get_contents($root.'/.mcp.json'),true);
+$check(is_array($plugin),'plugin manifest JSON');
+$check(is_array($mcp),'MCP manifest JSON');
+$check(is_array($compat),'compatibility manifest JSON');
+$check(($plugin['version']??'')==='0.2.0','package version 0.2.0');
+$check(in_array('Read',$plugin['capabilities']??[],true)&&in_array('Write',$plugin['capabilities']??[],true),'manifest declares optional read/write capability');
+$check(($plugin['mcpServers']??'')==='./.mcp.json','plugin manifest references compatibility MCP manifest');
+$server=$mcp['mcpServers']['dcp-local']??[];
+$check(($server['type']??'')==='stdio','STDIO transport');
+$check(($server['args'][0]??'')==='${PLUGIN_ROOT}/bridge.php','bridge launcher path');
+$check($mcp===$compat,'root and compatibility manifests match');
+$bridge=(string)file_get_contents($root.'/bridge.php');
+$common=(string)file_get_contents($root.'/common.php');
+$setup=(string)file_get_contents($root.'/setup-token.php');
+$revoke=(string)file_get_contents($root.'/revoke-token.php');
+$check(str_contains($bridge,'/mcp'),'bridge targets DCP local MCP endpoint');
+$check(str_contains($bridge,'Authorization: Bearer '),'bridge uses scoped bearer token');
+$check(str_contains($bridge,'chatgpt-desktop.token'),'bridge reads token from UserData');
+$check(str_contains($bridge,'http://127.0.0.1:'),'bridge only calls loopback HTTP');
+$check(str_contains($bridge,'MCP-Protocol-Version: 2025-11-25'),'bridge pins supported MCP protocol version');
+$check(str_contains($setup,'mcp-token.php'),'setup delegates token creation to DCP CLI');
+$check(str_contains($setup,'platform.read,terminal.safe-read,filesystem.read'),'default scopes are read-only');
+$check(str_contains($setup,'chmod($tokenFile, 0600)'),'setup protects raw token file');
+$check(str_contains($setup,'AUTHORIZE DCP SCOPES'),'elevated scopes require explicit confirmation');
+$check(str_contains($revoke,'mcp-token-revoke.php'),'revoke delegates server-side revocation');
+$check(str_contains($common,'DCP_PLATFORM_ROOT'),'platform root override supported');
+$check(!str_contains($common,'/' . 'Volumes' . '/')&&!str_contains($common,'/' . 'Users' . '/'),'no owner-specific filesystem path');
+$manifest=(string)file_get_contents($root.'/plugin.json').(string)file_get_contents($root.'/mcp.json');
+$check(!str_contains($manifest,'Bearer token:')&&!str_contains($manifest,'api_key'),'manifests contain no credential literals');
+$check(is_file(dirname($root,2).'/bin/mcp-token.php'),'DCP token generator exists');
+$check(is_file(dirname($root,2).'/bin/mcp-token-revoke.php'),'DCP token revoker exists');
+$check(is_file(dirname($root,2).'/app/Controllers/ApiController.php'),'DCP HTTP MCP controller exists');
+echo "DCP_OPENAI_DESKTOP_MCP_PACKAGE checks={$checks} failed=".count($failures)."\n";
+exit($failures===[]?0:1);

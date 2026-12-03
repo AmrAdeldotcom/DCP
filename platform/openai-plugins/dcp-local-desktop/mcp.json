@@ -4,11 +4,8 @@
     "dcp-local": {
       "type": "stdio",
       "command": "php",
-      "args": ["${PLUGIN_ROOT}/launch.php"],
-      "cwd": "${PLUGIN_ROOT}",
-      "env": {
-        "DCP_MCP_READ_ONLY": "1"
-      }
+      "args": ["${PLUGIN_ROOT}/bridge.php"],
+      "cwd": "${PLUGIN_ROOT}"
     }
   }
 }
