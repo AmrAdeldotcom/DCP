@@ -45,7 +45,7 @@ SQLite uses WAL, a bounded busy timeout, account-directory permissions 0700 and 
 
 MySQL remains the shared identity/control plane for user credentials, API/device token hashes and revocation, device/account ownership, invitations, approvals, permissions and connection-signaling metadata. High-volume usage snapshots and new account operation history are written to account-local SQLite rather than MySQL.
 
-The dashboard reads the active linked-device IDs from MySQL, then aggregates monthly device counters and portal actions from the account's SQLite database. Historical cloud_device_usage_monthly rows are imported once per account using monotonic MAX semantics. The legacy MySQL rollup table is retained for rollback and is no longer the write target.
+The dashboard reads the active linked-device IDs from MySQL, then aggregates monthly device counters and portal actions from the account's SQLite database. Its overview now shows the reporting-device count and last successful device sync, or a translated waiting-for-first-sync state in all nine locales. Historical cloud_device_usage_monthly rows are imported once per account using monotonic MAX semantics. The legacy MySQL rollup table is retained for rollback and is no longer the write target.
 
 Device API operation logging reuses the identity already resolved by request authentication, avoiding a second token lookup. File-based rate limiting avoids MySQL quota rows. Cleanup is bounded to one run per 15 minutes. Public anonymous HTML and map responses can be served from private filesystem cache before PDO bootstrap.
 
