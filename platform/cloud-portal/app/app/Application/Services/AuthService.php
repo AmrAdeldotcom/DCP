@@ -24,6 +24,7 @@ final class AuthService
         $email = strtolower(trim($email)); $this->limit('login',10,900);
         $user = $this->users->byEmail($email);
         if (!$user || !password_verify($password,(string)$user['password_hash'])) return null;
+        if (empty($user['email_verified_at'])) throw new \DomainException('Please verify your email address before signing in.');
         if (password_needs_rehash((string)$user['password_hash'],PASSWORD_DEFAULT)) $this->users->updatePasswordHash((int)$user['id'],password_hash($password,PASSWORD_DEFAULT));
         return (int)$user['id'];
     }

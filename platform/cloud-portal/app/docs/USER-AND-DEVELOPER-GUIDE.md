@@ -21,7 +21,7 @@ Invitation codes are one-time and expire after 24 hours in the current deployabl
 - Overview shows account-linked devices, presence, pairings and the monthly usage aggregate.
 - Devices & Connections shows each linked device, recent activity state, active connections, map consent and revoke actions.
 - Public map visibility is off by default. If explicitly enabled, IPWho.is resolves a coarse location and only rounded coordinates are stored. Raw IPs and device names are never shown on the public map.
-- A device is labelled Recently active when a meaningful pairing/connection event occurred within the last 90 seconds. This is not a live connection indicator; the dashboard shows last activity, not a Cloud-maintained heartbeat.
+- Cloud presence uses an authenticated device heartbeat every 30 seconds. A device is shown Online/Recently active while its last heartbeat is within 90 seconds; after the window expires it is Offline. This is a presence signal, not a live tunnel or proof that a peer connection is established.
 
 ### DCP Operations
 

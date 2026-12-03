@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: DCP Local ↔ DCP Cloud API
-  version: 1.0.2-dc17
+  version: 1.0.3-dc17-local-identity
   description: >-
     Device identity, account linking, invitations, target-generated pairing PINs, device snapshots,
     account-wide usage rollups, signaling-only connections and encrypted External Agent transport.
@@ -24,8 +24,8 @@ paths:
               schema: { $ref: '#/components/schemas/Health' }
   /devices/anonymous/register:
     post:
-      summary: Register a new anonymous DCP Local device
-      description: Returns a raw device bearer token once. Cloud stores only its keyed hash.
+      summary: Confirm a locally generated anonymous DCP Local device identity
+      description: DCP Local generates and persists its stable UUID and 256-bit bearer token before registration. Cloud stores only the keyed token hash and confirms the supplied identity. Repeating the same identity and token is idempotent; a conflicting or revoked identity is rejected. Cloud never generates or replaces the target device identity or credential.
       requestBody:
         required: true
         content:
@@ -34,21 +34,39 @@ paths:
               type: object
               additionalProperties: false
               properties:
+                device_id: { type: string, format: uuid, pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$' }
+                device_token: { type: string, minLength: 64, maxLength: 64, pattern: '^[0-9a-f]{64}$' }
                 label: { type: string, maxLength: 120 }
                 platform: { type: string, maxLength: 80 }
-              required: [label, platform]
+              required: [device_id, device_token, label, platform]
       responses:
-        '201':
-          description: Device identity created
+        '200':
+          description: Previously registered local identity confirmed idempotently
           content:
             application/json:
               schema:
                 type: object
                 properties:
                   device_id: { $ref: '#/components/schemas/Uuid' }
-                  device_token: { type: string, minLength: 64, maxLength: 128 }
-                required: [device_id, device_token]
+                  registered: { type: boolean, const: true }
+                  identity: { type: string, const: anonymous }
+                  reused: { type: boolean, const: true }
+                required: [device_id, registered, identity, reused]
                 additionalProperties: false
+        '201':
+          description: Locally generated device identity confirmed; no bearer token is returned
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  device_id: { $ref: '#/components/schemas/Uuid' }
+                  registered: { type: boolean, const: true }
+                  identity: { type: string, const: anonymous }
+                required: [device_id, registered, identity]
+                additionalProperties: false
+        '409': { description: Device identity is already registered with a different credential or is revoked }
+        '422': { description: Invalid local device UUID or token }
         '429': { $ref: '#/components/responses/RateLimited' }
   /devices/link-account:
     post:
@@ -588,6 +606,29 @@ paths:
       responses:
         '200': { $ref: '#/components/responses/Ok' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+  /devices/heartbeat:
+    post:
+      summary: Authenticated device presence heartbeat
+      description: Updates the authenticated device last-seen timestamp. DCP Local sends this every 30 seconds; the Cloud dashboard considers a device recently active for 90 seconds. This endpoint does not establish a tunnel or execute commands.
+      security:
+        - DeviceBearer: []
+      responses:
+        '200':
+          description: Heartbeat accepted
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, device_id, server_time, presence_ttl_seconds]
+                properties:
+                  ok: { type: boolean, const: true }
+                  device_id: { type: string, format: uuid }
+                  server_time: { type: string, format: date-time }
+                  presence_ttl_seconds: { type: integer, const: 90 }
+        '401':
+          description: Invalid or revoked device token
+        '429':
+          description: Per-device heartbeat rate limit reached
   /devices/snapshot:
     post:
       summary: Compatibility alias for the compact device snapshot endpoint

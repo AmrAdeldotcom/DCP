@@ -4,6 +4,9 @@ Disallow: /dashboard
 Disallow: /admin
 Disallow: /login
 Disallow: /register
+Disallow: /verify-email
+Disallow: /resend-verification
+Disallow: /oauth/
 Disallow: /api/
 Disallow: /mcp
 Disallow: /invite

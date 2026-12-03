@@ -15,6 +15,7 @@ set_exception_handler(static function(Throwable $e):void{error_log('[DCP Cloud] 
 function input():array{$max=65536;$length=(int)($_SERVER['CONTENT_LENGTH']??0);if($length>$max)reply(413,['error'=>'request_body_too_large']);$raw=file_get_contents('php://input',false,null,0,$max+1)?:'{}';if(strlen($raw)>$max)reply(413,['error'=>'request_body_too_large']);$v=json_decode($raw,true);return is_array($v)?$v:reply(400,['error'=>'invalid_json']);}
 function uuid():string{$b=random_bytes(16);$b[6]=chr((ord($b[6])&15)|64);$b[8]=chr((ord($b[8])&63)|128);$h=bin2hex($b);return substr($h,0,8).'-'.substr($h,8,4).'-'.substr($h,12,4).'-'.substr($h,16,4).'-'.substr($h,20);}
 require_once __DIR__.'/token.php';
+require_once __DIR__.'/LocalDeviceIdentity.php';
 require_once __DIR__.'/terminal-signing.php';
 require_once __DIR__.'/McpService.php';
 require_once __DIR__.'/external-agent-api.php';
@@ -142,7 +143,18 @@ if($path==='/api/v1/mcp'&&$method==='POST'){
 }
 if($path==='/api/v1/register'&&$method==='POST'){rate_limit('register',10,900);$b=input();$email=strtolower(trim((string)($b['email']??'')));$pass=(string)($b['password']??'');$name=trim((string)($b['display_name']??'DCP User'));if(!filter_var($email,FILTER_VALIDATE_EMAIL)||strlen($pass)<12||strlen($pass)>200)reply(422,['error'=>'valid_email_and_password_12_chars_required']);try{db()->prepare('INSERT INTO users(email,password_hash,display_name) VALUES(?,?,?)')->execute([$email,password_hash($pass,PASSWORD_DEFAULT),mb_substr($name,0,120)]);}catch(PDOException $e){if($e->getCode()==='23000')reply(409,['error'=>'email_already_registered']);throw $e;}$uid=(int)db()->lastInsertId();reply(201,['user_id'=>$uid,'access_token'=>issue_user_token($uid),'token_expires_days'=>30]);}
 if($path==='/api/v1/login'&&$method==='POST'){rate_limit('login',10,900);$b=input();$q=db()->prepare('SELECT * FROM users WHERE email=?');$q->execute([strtolower(trim((string)($b['email']??'')))]);$u=$q->fetch();if(!$u||!password_verify((string)($b['password']??''),$u['password_hash']))reply(401,['error'=>'invalid_credentials']);reply(200,['access_token'=>issue_user_token((int)$u['id']),'token_expires_days'=>30]);}
-if($path==='/api/v1/devices/anonymous/register'&&$method==='POST'){rate_limit('anonymous-device-register',20,3600);$b=input();$id=uuid();$token=bin2hex(random_bytes(32));db()->prepare('INSERT INTO devices(id,user_id,label,platform,token_hash,last_seen_at) VALUES(?,NULL,?,?,?,NOW())')->execute([$id,mb_substr(trim((string)($b['label']??'DCP Device')),0,120),mb_substr((string)($b['platform']??'unknown'),0,40),hash_token($token)]);reply(201,['device_id'=>$id,'device_token'=>$token,'identity'=>'anonymous']);}
+if($path==='/api/v1/devices/anonymous/register'&&$method==='POST'){
+ rate_limit('anonymous-device-register',20,3600);$b=input();
+ if(array_key_exists('device_id',$b)||array_key_exists('device_token',$b)){
+  $result=dcp_cloud_register_local_device_identity(db(),$b,static fn(string $token):string=>hash_token($token),static fn(string $token):array=>hash_token_candidates($token));
+  reply((int)$result['status'],$result['body']);
+ }
+ // Backward compatibility for older DCP Local clients that still expect
+ // Cloud-issued anonymous IDs. New clients must supply their local identity.
+ $id=uuid();$token=bin2hex(random_bytes(32));
+ db()->prepare('INSERT INTO devices(id,user_id,label,platform,token_hash,last_seen_at) VALUES(?,NULL,?,?,?,NOW())')->execute([$id,mb_substr(trim((string)($b['label']??'DCP Device')),0,120),mb_substr((string)($b['platform']??'unknown'),0,40),hash_token($token)]);
+ reply(201,['device_id'=>$id,'device_token'=>$token,'identity'=>'anonymous']);
+}
 if($path==='/api/v1/devices/link-account'&&$method==='POST'){rate_limit('device-link-account',20,3600);$d=auth_device();$b=input();$accountToken=(string)($b['account_token']??'');if(strlen($accountToken)<40)reply(401,['error'=>'invalid_account_token']);$accountHashes=hash_token_candidates($accountToken);$in=implode(',',array_fill(0,count($accountHashes),'?'));$q=db()->prepare("SELECT id,user_id,token_hash FROM api_tokens WHERE token_hash IN ($in) AND expires_at>NOW() LIMIT 1");$q->execute($accountHashes);$account=$q->fetch();if(!$account)reply(401,['error'=>'invalid_account_token']);if(!hash_equals((string)$account['token_hash'],hash_token($accountToken)))db()->prepare('UPDATE api_tokens SET token_hash=? WHERE id=?')->execute([hash_token($accountToken),$account['id']]);$uid=$account['user_id'];if($d['user_id']!==null&&(int)$d['user_id']!==(int)$uid)reply(409,['error'=>'device_already_linked_to_another_account']);db()->prepare('UPDATE devices SET user_id=? WHERE id=?')->execute([(int)$uid,$d['id']]);reply(200,['ok'=>true,'device_id'=>$d['id'],'account_linked'=>true]);}
 if($path==='/api/v1/devices/unlink-account'&&$method==='POST'){rate_limit('device-unlink-account',20,3600);$d=auth_device();db()->prepare('UPDATE devices SET user_id=NULL WHERE id=?')->execute([$d['id']]);reply(200,['ok'=>true,'device_id'=>$d['id'],'account_linked'=>false]);}
 if($path==='/api/v1/devices/register'&&$method==='POST'){rate_limit('device-register',30,3600);$u=auth_user();$b=input();$id=uuid();$token=bin2hex(random_bytes(32));db()->prepare('INSERT INTO devices(id,user_id,label,platform,token_hash,last_seen_at) VALUES(?,?,?,?,?,NOW())')->execute([$id,$u['id'],mb_substr(trim((string)($b['label']??'DCP Device')),0,120),mb_substr((string)($b['platform']??'unknown'),0,40),hash_token($token)]);reply(201,['device_id'=>$id,'device_token'=>$token,'heartbeat_seconds'=>30]);}

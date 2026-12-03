@@ -1,0 +1,19 @@
+{
+  "mcpServers": {
+    "dcp": {
+      "type": "streamable-http",
+      "url": "https://dcp.digipl.com/mcp",
+      "headers": {},
+      "extensions": {
+        "com.openai": {
+          "auth": {
+            "type": "oauth",
+            "client": { "mode": "dcr" },
+            "resource": "https://dcp.digipl.com/mcp",
+            "defaultScopes": ["cloud.devices.read","cloud.resources.read","cloud.teams.read","cloud.grants.read","offline_access"]
+          }
+        }
+      }
+    }
+  }
+}

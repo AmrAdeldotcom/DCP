@@ -1,0 +1,124 @@
+/* ============================================================
+   DiGiPL-DS — components/quickbar/quickbar.css
+   شريط أدوات سريع (الترس ⚙) — السطح معتم دائمًا (قاعدة المنيوهات).
+   Gear يحوي: Theme · Language · Full screen · Network FX (On/Off)
+   · Back to top · روابط صفحات المشروع. Finder (⌘K) يبقى للبحث.
+   ============================================================ */
+.digipl-quick {
+  position: fixed; inset-inline-end: 16px; bottom: 16px; z-index: 500;
+  display: flex; flex-direction: column; align-items: flex-end; gap: 10px;
+  pointer-events: none; /* اللوحة المغلقة كانت تغطي أيقونة Amr */
+}
+.digipl-quick__gear { pointer-events: auto; }
+.digipl-quick__gear {
+  width: 48px; height: 48px; border-radius: 16px; border: 1px solid var(--digipl-border);
+  display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+  background: color-mix(in srgb, var(--digipl-menu-surface, var(--digipl-surface-2)) 92%, transparent);
+  color: var(--digipl-text); box-shadow: 0 14px 34px -14px rgba(2, 51, 78, .55);
+  transition: transform .22s ease, border-color var(--digipl-transition), color var(--digipl-transition);
+}
+.digipl-quick__gear:hover { border-color: var(--digipl-accent); color: var(--digipl-accent); }
+.digipl-quick__gear svg { width: 21px; height: 21px; }
+.digipl-quick.is-open .digipl-quick__gear { transform: rotate(60deg); }
+[data-theme="dark"] .digipl-quick__gear {
+  background: color-mix(in srgb, var(--digipl-menu-surface, #16283a) 96%, transparent);
+  color: #e7eef4; box-shadow: 0 16px 38px -12px rgba(0, 0, 0, .8);
+}
+
+/* اللوحة — سطح معتم (menu ≠ glass) */
+.digipl-quick__panel {
+  display: block; width: 264px; max-width: calc(100vw - 32px);
+  max-height: min(74vh, 560px); overflow-y: auto; padding: 8px;
+  border-radius: 18px;
+  background: var(--digipl-menu-surface);
+  border: 1px solid var(--digipl-border);
+  box-shadow: 0 26px 70px -20px rgba(0, 0, 0, .55);
+  opacity: 0; transform: translateY(8px) scale(.98); pointer-events: none;
+  transition: opacity .16s ease, transform .16s ease;
+}
+.digipl-quick.is-open .digipl-quick__panel { opacity: 1; transform: none; pointer-events: auto; }
+
+.qk-label {
+  display: flex; align-items: center; gap: 7px;
+  font-size: 10px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase;
+  color: var(--digipl-text-muted); padding: 9px 10px 4px;
+}
+.qk-label::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: var(--digipl-accent); flex: none; }
+.qk-sep { border-top: 1px solid var(--digipl-border); margin: 6px 4px; }
+
+.digipl-quick__item, .digipl-quick__link {
+  display: flex; align-items: center; gap: 11px; width: 100%;
+  padding: 9px 10px; border-radius: 11px; border: 0; cursor: pointer;
+  background: none; font: inherit; font-weight: 600; font-size: 13px;
+  color: var(--digipl-text); text-align: start; text-decoration: none !important;
+  transition: background var(--digipl-transition), color var(--digipl-transition);
+}
+.digipl-quick__item:hover, .digipl-quick__link:hover { background: var(--digipl-primary-soft); color: var(--digipl-text); }
+.digipl-quick__item .qk-ico, .digipl-quick__link .qk-ico {
+  width: 22px; height: 22px; flex: none; display: grid; place-items: center;
+  border-radius: 7px; color: var(--digipl-text-soft);
+  background: color-mix(in srgb, var(--digipl-text-soft) 9%, transparent);
+}
+.digipl-quick__item .qk-ico svg { width: 16px; height: 16px; }
+.digipl-quick__item small, .qk-state {
+  margin-inline-start: auto; color: var(--digipl-text-muted);
+  font-size: 11px; font-weight: 700; display: inline-flex; align-items: center; gap: 6px;
+}
+.qk-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--digipl-text-muted); flex: none; transition: background .2s ease, box-shadow .2s ease; }
+.qk-dot.is-on { background: var(--digipl-accent); box-shadow: 0 0 9px color-mix(in srgb, var(--digipl-accent) 75%, transparent); }
+[data-theme="dark"] .digipl-quick__item small, [data-theme="dark"] .qk-state { color: #9fb4c4; }
+
+/* زر البحث العائم (عند غياب البحث في الهيدر) */
+.digipl-quick__search-fab {
+  position: fixed; inset-inline-end: 18px; bottom: 74px; z-index: 299;
+  width: 44px; height: 44px; border-radius: 50%;
+  background: var(--digipl-menu-surface); border: 1px solid var(--digipl-border);
+  box-shadow: 0 12px 28px -14px rgba(0, 0, 0, .5);
+  display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+  color: var(--digipl-text-soft);
+}
+.digipl-quick__search-fab:hover { color: var(--digipl-accent); }
+
+/* Finder بحث عام */
+.digipl-finder { position: fixed; inset: 0; z-index: 320; display: none; align-items: flex-start; justify-content: center; padding: 12vh 18px 20px; }
+.digipl-finder.is-open { display: flex; }
+.digipl-finder__overlay { position: absolute; inset: 0; background: rgba(2, 15, 26, .45); backdrop-filter: blur(4px); }
+.digipl-finder__box {
+  position: relative; width: min(560px, 100%); max-height: 66vh; display: flex; flex-direction: column;
+  border-radius: 18px; overflow: hidden;
+  background: var(--digipl-menu-surface); border: 1px solid var(--digipl-border);
+  box-shadow: 0 34px 90px -20px rgba(0, 0, 0, .55);
+}
+.digipl-finder__input { display: flex; align-items: center; gap: 10px; padding: 14px 16px; border-bottom: 1px solid var(--digipl-border); }
+.digipl-finder__input svg { width: 18px; height: 18px; color: var(--digipl-text-muted); flex: none; }
+.digipl-finder__input input { flex: 1; border: 0; background: none; outline: 0; font: inherit; font-size: 15px; color: var(--digipl-text); }
+.digipl-finder__list { overflow-y: auto; padding: 8px; }
+.digipl-finder__link { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 10px; color: var(--digipl-text); text-decoration: none !important; font-size: 13px; }
+.digipl-finder__link:hover { background: var(--digipl-primary-soft); }
+.digipl-finder__link .digipl-finder__go { margin-inline-start: auto; color: var(--digipl-text-muted); font-size: 10px; }
+.digipl-finder__empty { padding: 18px; text-align: center; color: var(--digipl-text-muted); font-size: 13px; }
+
+/* زر بحث صافٍ في الهيدرات (أيقونة بلا خلفية) — حجم موحّد 38×38 */
+.digipl-qb-search {
+  background: transparent; border: 0; width: 38px; height: 38px; border-radius: 10px;
+  display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+  color: var(--digipl-text-soft); transition: var(--digipl-transition);
+  padding: 0;
+}
+.digipl-qb-search:hover { background: var(--digipl-primary-soft); color: var(--digipl-text); }
+.digipl-qb-search svg { width: 18px; height: 18px; }
+[data-theme="dark"] .digipl-qb-search { color: #cfe4f0; }
+[data-theme="dark"] .digipl-qb-search:hover { background: rgba(255, 255, 255, .1); color: #fff; }
+
+/* موبايل: لوحة داخلية بأقصى عرض الشاشة */
+@media (max-width: 640px) {
+  .digipl-quick {
+    inset-inline-end: max(12px, env(safe-area-inset-right, 0px));
+    bottom: max(18px, env(safe-area-inset-bottom, 0px));
+    z-index: 500;
+  }
+  .digipl-quick__gear {
+    width: 48px; height: 48px; pointer-events: auto;
+    box-shadow: 0 10px 28px -8px rgba(2, 51, 78, .45);
+  }
+}

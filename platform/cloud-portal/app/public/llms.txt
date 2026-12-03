@@ -1,4 +1,4 @@
-# DCP — Desktop Connector Platform
+# DCP — Device Connectivity Platform
 
 DCP securely connects a user's own computers to AI clients. DCP Cloud coordinates identity, device presence, pairing, scopes and signaling. Execution and final authorization remain on DCP Local.
 

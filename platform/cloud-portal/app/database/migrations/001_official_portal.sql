@@ -107,7 +107,7 @@ CREATE TABLE IF NOT EXISTS cloud_admin_audit (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 INSERT IGNORE INTO cloud_site_settings(setting_key,setting_value,is_public) VALUES
-('site_name','DCP — Desktop Connector Platform',1),
+('site_name','DCP — Device Connectivity Platform',1),
 ('site_tagline','Your devices. Your AI. One secure connection.',1),
 ('default_locale','en',1),
 ('maintenance_mode','0',0),

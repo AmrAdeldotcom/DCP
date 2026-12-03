@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: DCP Local ↔ DCP Cloud API
-  version: 1.0.2-dc17
+  version: 1.0.3-dc17-local-identity
   description: >-
     Device identity, account linking, invitations, target-generated pairing PINs, device snapshots,
     account-wide usage rollups, signaling-only connections and encrypted External Agent transport.
@@ -24,8 +24,8 @@ paths:
               schema: { $ref: '#/components/schemas/Health' }
   /devices/anonymous/register:
     post:
-      summary: Register a new anonymous DCP Local device
-      description: Returns a raw device bearer token once. Cloud stores only its keyed hash.
+      summary: Confirm a DCP Local-owned device identity
+      description: New DCP Local clients generate and persist their stable UUIDv4 and 256-bit bearer token before registration. When both device_id and device_token are supplied, Cloud stores only the keyed token hash, confirms the exact supplied identity, preserves any existing account link, and treats same-ID/same-token retries idempotently. Cloud rejects token conflicts and revoked identities and never generates or returns the local credential. For backward compatibility only, older clients that omit both local identity fields temporarily retain the legacy Cloud-issued anonymous identity flow.
       requestBody:
         required: true
         content:
@@ -34,21 +34,26 @@ paths:
               type: object
               additionalProperties: false
               properties:
+                device_id: { type: string, format: uuid, pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$' }
+                device_token: { type: string, minLength: 64, maxLength: 64, pattern: '^[0-9a-f]{64}$' }
                 label: { type: string, maxLength: 120 }
-                platform: { type: string, maxLength: 80 }
-              required: [label, platform]
+                platform: { type: string, maxLength: 40 }
+              required: [device_id, device_token, label, platform]
       responses:
-        '201':
-          description: Device identity created
+        '200':
+          description: Existing local identity confirmed idempotently
           content:
             application/json:
               schema:
-                type: object
-                properties:
-                  device_id: { $ref: '#/components/schemas/Uuid' }
-                  device_token: { type: string, minLength: 64, maxLength: 128 }
-                required: [device_id, device_token]
-                additionalProperties: false
+                $ref: '#/components/schemas/LocalDeviceIdentityConfirmation'
+        '201':
+          description: New locally generated device identity confirmed; response never returns the bearer token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LocalDeviceIdentityConfirmation'
+        '409': { description: Device ID is revoked, credential conflicts, or token is already bound to another ID }
+        '422': { description: Local UUIDv4 or 256-bit bearer credential is malformed }
         '429': { $ref: '#/components/responses/RateLimited' }
   /devices/link-account:
     post:
@@ -807,6 +812,17 @@ components:
       schema: { $ref: '#/components/schemas/Uuid' }
   schemas:
     Uuid: { type: string, format: uuid, minLength: 36, maxLength: 36 }
+    LocalDeviceIdentityConfirmation:
+      type: object
+      properties:
+        ok: { type: boolean, const: true }
+        registered: { type: boolean, const: true }
+        device_id: { $ref: '#/components/schemas/Uuid' }
+        identity: { type: string, const: local-owned }
+        created: { type: boolean }
+        idempotent: { type: boolean }
+      required: [ok, registered, device_id, identity]
+      additionalProperties: false
     Health:
       type: object
       properties:

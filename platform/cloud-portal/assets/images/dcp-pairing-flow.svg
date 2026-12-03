@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 560" role="img" aria-labelledby="title desc">
+<title id="title">DCP local-first device pairing flow</title>
+<desc id="desc">DCP Local creates a stable device identity and rotating PIN. Cloud issues a separate time-limited invitation and coordinates an owner-approved pairing request.</desc>
+<defs>
+  <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f9fbfd"/><stop offset="1" stop-color="#eaf2f7"/></linearGradient>
+  <linearGradient id="navy" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#082f49"/><stop offset="1" stop-color="#174d6a"/></linearGradient>
+  <linearGradient id="blue" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#e9f5fb"/><stop offset="1" stop-color="#d6e9f4"/></linearGradient>
+  <filter id="shadow" x="-20%" y="-25%" width="140%" height="155%"><feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#123b55" flood-opacity=".12"/></filter>
+  <pattern id="dots" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.2" fill="#7fa1b6" opacity=".24"/></pattern>
+  <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#5b8ca8"/></marker>
+</defs>
+<rect width="1200" height="560" rx="28" fill="url(#bg)"/>
+<path d="M0 0H1200V560H0Z" fill="url(#dots)"/>
+<g font-family="Inter,Arial,sans-serif">
+  <text x="600" y="54" text-anchor="middle" font-size="13" font-weight="800" letter-spacing="3" fill="#6c8798">LOCAL-FIRST PAIRING · DC17</text>
+  <text x="600" y="88" text-anchor="middle" font-size="27" font-weight="800" fill="#123b55">Identity stays local. Cloud coordinates the invitation.</text>
+  <g filter="url(#shadow)">
+    <rect x="52" y="142" width="322" height="320" rx="22" fill="#fff" stroke="#c8d8e2" stroke-width="2"/>
+    <rect x="439" y="142" width="322" height="320" rx="22" fill="#fff" stroke="#c8d8e2" stroke-width="2"/>
+    <rect x="826" y="142" width="322" height="320" rx="22" fill="#fff" stroke="#c8d8e2" stroke-width="2"/>
+  </g>
+  <g>
+    <rect x="78" y="166" width="270" height="42" rx="12" fill="url(#navy)"/>
+    <text x="213" y="193" text-anchor="middle" font-size="13" font-weight="800" letter-spacing="1.4" fill="#fff">01 · DCP LOCAL</text>
+    <rect x="465" y="166" width="270" height="42" rx="12" fill="url(#blue)"/>
+    <text x="600" y="193" text-anchor="middle" font-size="13" font-weight="800" letter-spacing="1.4" fill="#174d69">02 · DCP CLOUD</text>
+    <rect x="852" y="166" width="270" height="42" rx="12" fill="#f9eded"/>
+    <text x="987" y="193" text-anchor="middle" font-size="13" font-weight="800" letter-spacing="1.4" fill="#a52c31">03 · OWNER APPROVAL</text>
+  </g>
+  <g>
+    <rect x="102" y="236" width="222" height="92" rx="14" fill="#f1f6f9" stroke="#d4e1e8"/>
+    <circle cx="144" cy="282" r="25" fill="#dcebf3"/>
+    <rect x="132" y="269" width="24" height="26" rx="5" fill="none" stroke="#174d69" stroke-width="3"/>
+    <path d="M137 269v-7a7 7 0 0 1 14 0v7" fill="none" stroke="#174d69" stroke-width="3"/>
+    <text x="180" y="272" font-size="13" font-weight="800" fill="#123b55">Stable device ID</text>
+    <text x="180" y="293" font-size="11" fill="#688395">UUIDv4 created locally</text>
+    <text x="180" y="310" font-size="11" fill="#688395">Credential encrypted in UserData</text>
+    <rect x="102" y="344" width="222" height="82" rx="14" fill="#f1f6f9" stroke="#d4e1e8"/>
+    <text x="122" y="371" font-size="11" font-weight="800" letter-spacing="1" fill="#688395">ROTATING LOCAL PIN</text>
+    <g fill="#174d69"><circle cx="134" cy="398" r="5"/><circle cx="155" cy="398" r="5"/><circle cx="176" cy="398" r="5"/><circle cx="197" cy="398" r="5"/><circle cx="218" cy="398" r="5"/><circle cx="239" cy="398" r="5"/></g>
+    <rect x="262" y="382" width="45" height="30" rx="9" fill="#f8e9e9"/>
+    <text x="284" y="402" text-anchor="middle" font-size="11" font-weight="800" fill="#b32d33">30s</text>
+  </g>
+  <g>
+    <path d="M492 282c0-22 18-40 40-40 7-28 32-48 62-48 27 0 50 17 59 42 23-3 43 15 43 38 0 21-18 38-39 38H530c-21 0-38-13-38-30Z" fill="url(#blue)" stroke="#a9c4d4" stroke-width="2"/>
+    <rect x="535" y="272" width="130" height="12" rx="6" fill="#174d69" opacity=".85"/>
+    <rect x="548" y="292" width="104" height="9" rx="4.5" fill="#7ba5bc"/>
+    <text x="600" y="347" text-anchor="middle" font-size="12" font-weight="800" fill="#123b55">One-time invitation code</text>
+    <text x="600" y="369" text-anchor="middle" font-size="12" fill="#688395">Cloud-issued · expires after 24h</text>
+    <rect x="494" y="391" width="212" height="35" rx="10" fill="#f1f6f9" stroke="#d4e1e8"/>
+    <text x="600" y="413" text-anchor="middle" font-size="11" font-weight="700" fill="#174d69">PIN verifier only · never raw PIN</text>
+  </g>
+  <g>
+    <rect x="870" y="238" width="234" height="82" rx="14" fill="#f1f6f9" stroke="#d4e1e8"/>
+    <circle cx="910" cy="279" r="23" fill="#e4f3ec"/>
+    <path d="m899 279 8 8 15-18" fill="none" stroke="#168353" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="949" y="270" font-size="13" font-weight="800" fill="#123b55">Review request</text>
+    <text x="949" y="291" font-size="11" fill="#688395">Device ID + invite + PIN</text>
+    <rect x="870" y="336" width="234" height="90" rx="14" fill="#f1f6f9" stroke="#d4e1e8"/>
+    <text x="890" y="362" font-size="11" font-weight="800" letter-spacing="1" fill="#688395">OWNER-CONTROLLED SCOPES</text>
+    <g fill="#174d69" font-size="11"><text x="890" y="386">✓ Filesystem</text><text x="990" y="386">✓ Terminal</text><text x="890" y="407">✓ Browser</text><text x="990" y="407">✓ Resources</text></g>
+  </g>
+  <g fill="none" stroke="#5b8ca8" stroke-width="3" marker-end="url(#arrow)">
+    <path d="M376 300H426"/>
+    <path d="M763 300H813"/>
+  </g>
+  <g fill="#c22327"><circle cx="401" cy="300" r="5"/><circle cx="788" cy="300" r="5"/></g>
+  <text x="600" y="510" text-anchor="middle" font-size="13" font-weight="800" fill="#123b55">Cloud coordinates. DCP Local executes. The owner authorizes.</text>
+  <text x="600" y="532" text-anchor="middle" font-size="11" fill="#688395">A PIN or invitation never grants permission on its own.</text>
+</g>
+</svg>

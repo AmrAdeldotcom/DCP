@@ -13,7 +13,17 @@ final class PublicController
     public function home(): never
     {
         $locale=Helpers::locale();$page=$this->cms->page('/');$suffix=$locale==='ar'?'ar':'en';
-        View::render('public/home',['locale'=>$locale,'nav'=>$this->cms->navigation($locale),'settings'=>$this->cms->settings(),'markers'=>$this->devices->publicMapMarkers(),'homePage'=>$page,'heroTitle'=>$page['title_'.$suffix]??($locale==='ar'?'أجهزتك. ذكاؤك. اتصال واحد آمن.':'Your devices. Your AI. One secure connection.'),'heroCopy'=>$page['content_'.$suffix]??($locale==='ar'?'اربط أجهزتك وأدر اتصالاتها من مكان واحد.':'Connect and manage your devices from one place.'),'title'=>'DCP — Desktop Connector Platform','description'=>$page['meta_description_'.$suffix]??'DCP securely connects your devices.'],'layouts/public');
+        View::render('public/home',['locale'=>$locale,'nav'=>$this->cms->navigation($locale),'settings'=>$this->cms->settings(),'markers'=>$this->devices->publicMapMarkers(),'homePage'=>$page,'heroTitle'=>$page['title_'.$suffix]??($locale==='ar'?'أجهزتك. ذكاؤك. اتصال واحد آمن.':'Your devices. Your AI. One secure connection.'),'heroCopy'=>$page['content_'.$suffix]??($locale==='ar'?'اربط أجهزتك وأدر اتصالاتها من مكان واحد.':'Connect and manage your devices from one place.'),'title'=>'DCP — Device Connectivity Platform','description'=>$page['meta_description_'.$suffix]??'DCP securely connects your devices.'],'layouts/public');
+    }
+    public function overview(): never
+    {
+        $locale=Helpers::locale();
+        View::render('public/overview',['locale'=>$locale,'nav'=>$this->cms->navigation($locale),'settings'=>$this->cms->settings(),'title'=>$locale==='ar'?'عرض منصة DCP':'DCP Platform Overview','description'=>$locale==='ar'?'عرض تقديمي لمعمارية DCP والهوية والاقتران والأمان والتكاملات.':'A visual presentation of DCP architecture, identity, pairing, security and integrations.'],'layouts/public');
+    }
+    public function about(): never
+    {
+        $locale=Helpers::locale();
+        View::render('public/about',['locale'=>$locale,'nav'=>$this->cms->navigation($locale),'settings'=>$this->cms->settings(),'title'=>$locale==='ar'?'عن منصة DCP':'About DCP','description'=>$locale==='ar'?'تعرف على معمارية DCP المحلية أولاً ومبادئ الأمان والتحكم.':'Learn about DCP local-first architecture, security and owner-controlled device connectivity.'],'layouts/public');
     }
     public function page(string $slug): never
     {

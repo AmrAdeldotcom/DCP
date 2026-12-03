@@ -75,13 +75,14 @@ $cacheWrite = static function (string $key, string $body, int $ttl) use ($cacheD
 $anonymousGet = $method === 'GET' && !isset($_COOKIE['DCPSESSID']);
 $allowedLocales = ['ar','de','en','es','fr','ja','nl','pt','zh'];
 if (isset($_GET['lang']) && in_array(strtolower((string)$_GET['lang']), $allowedLocales, true) && !headers_sent()) setcookie('DCP_LANG', strtolower((string)$_GET['lang']), ['expires'=>time()+31536000,'path'=>'/','secure'=>!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off','httponly'=>true,'samesite'=>'Lax']);
-if ($anonymousGet && (in_array($path, ['/', '/security', '/developers', '/docs', '/privacy', '/terms'], true) || $path === '/api/v1/public/device-map')) define('DCP_SKIP_SESSION', true);
-$publicHtml = $anonymousGet && in_array($path, ['/', '/security', '/developers', '/docs', '/privacy', '/terms'], true);
+if ($anonymousGet && (in_array($path, ['/', '/about', '/overview', '/security', '/developers', '/docs', '/privacy', '/terms'], true) || $path === '/api/v1/public/device-map')) define('DCP_SKIP_SESSION', true);
+if (in_array($path, ['/mcp','/oauth/token','/oauth/register','/oauth/revoke','/.well-known/oauth-protected-resource','/.well-known/oauth-protected-resource/mcp','/.well-known/oauth-authorization-server'], true) && !defined('DCP_SKIP_SESSION')) define('DCP_SKIP_SESSION', true);
+$publicHtml = $anonymousGet && in_array($path, ['/', '/about', '/overview', '/security', '/developers', '/docs', '/privacy', '/terms'], true);
 if ($publicHtml) {
     $allowedLocales = ['ar','de','en','es','fr','ja','nl','pt','zh'];
     $requestedLocale = strtolower((string)($_GET['lang'] ?? $_COOKIE['DCP_LANG'] ?? 'en'));
     $locale = in_array($requestedLocale, $allowedLocales, true) ? $requestedLocale : 'en';
-    $key = 'html:v1:' . $path . ':' . $locale;
+    $key = 'html:v2:' . $path . ':' . $locale;
     $cached = $cacheRead($key);
     if ($cached !== null) {
         header('Content-Type: text/html; charset=utf-8');
@@ -129,11 +130,6 @@ if ($anonymousGet && $path === '/api/v1/public/device-map') {
 if (($path === '/instinct' || $path === '/instinct/') && $method === 'GET') {
     require $dcpProjectRoot . '/legacy/external-agent-portal.php';
     dcp_external_agent_portal();
-}
-
-if ($path === '/mcp' && $method === 'POST') {
-    http_response_code(503); header('Content-Type: application/json; charset=utf-8');
-    echo json_encode(['jsonrpc'=>'2.0','id'=>null,'error'=>['code'=>-32002,'message'=>'DCP MCP authorization server is not enabled yet.']],JSON_UNESCAPED_SLASHES); exit;
 }
 
 /* Preserve the deployed DCP Core API contract while the official portal is migrated. */
@@ -191,18 +187,36 @@ $devices = new DCP\Infrastructure\Persistence\DeviceRepository($db);
 $operations = new DCP\Infrastructure\Persistence\OperationRepository($db, $boot['private_root']);
 $cms = new DCP\Infrastructure\Persistence\CmsRepository($db);
 $auth = new DCP\Application\Services\AuthService($db,$users);
+$emailVerification = new DCP\Application\Services\EmailVerificationService($db,$users,$dataRoot);
+$oauthService = new DCP\Application\Services\OAuthService($db->pdo());
+$oauthController = new DCP\Http\Controllers\OAuthController($db,$oauthService,$dataRoot);
+$mcpController = new DCP\Http\Controllers\McpController($db,$oauthService,$dataRoot);
 $public = new DCP\Http\Controllers\PublicController($cms,$devices);
-$authController = new DCP\Http\Controllers\AuthController($auth,$users,$operations);
+$contact = new DCP\Http\Controllers\ContactController($cms,$dataRoot);
+$authController = new DCP\Http\Controllers\AuthController($auth,$users,$operations,$emailVerification);
 $dashboard = new DCP\Http\Controllers\DashboardController($users,$devices,$operations);
-$admin = new DCP\Http\Controllers\AdminController($db,$users,$cms);
+$admin = new DCP\Http\Controllers\AdminController($db,$users,$cms,$dataRoot);
+
+if ($path === '/.well-known/oauth-protected-resource' && $method === 'GET') $oauthController->protectedResourceMetadata();
+if ($path === '/.well-known/oauth-protected-resource/mcp' && $method === 'GET') $oauthController->protectedResourceMetadata();
+if ($path === '/.well-known/oauth-authorization-server' && $method === 'GET') $oauthController->authorizationServerMetadata();
+if ($path === '/oauth/register' && $method === 'POST') $oauthController->registerClient();
+if ($path === '/oauth/authorize' && in_array($method,['GET','POST'],true)) $oauthController->authorize();
+if ($path === '/oauth/token' && $method === 'POST') $oauthController->token();
+if ($path === '/oauth/revoke' && $method === 'POST') $oauthController->revoke();
+if ($path === '/mcp' && in_array($method,['POST','OPTIONS'],true)) $mcpController->handle();
 
 if ($path === '/' && $method === 'GET') $public->home();
-if ($path === '/contact' && $method === 'GET') { header('Location: https://digipl.com/en/contact/', true, 302); exit; }
-if ($path === '/about' && $method === 'GET') { header('Location: https://digipl.com/en/', true, 302); exit; }
+if ($path === '/about' && $method === 'GET') $public->about();
+if ($path === '/overview' && $method === 'GET') $public->overview();
+if ($path === '/contact' && $method === 'GET') $contact->form();
+if ($path === '/contact' && $method === 'POST') $contact->submit();
 if ($path === '/login' && $method === 'GET') $authController->loginForm();
 if ($path === '/login' && $method === 'POST') $authController->login();
 if ($path === '/register' && $method === 'GET') $authController->registerForm();
 if ($path === '/register' && $method === 'POST') $authController->register();
+if ($path === '/verify-email' && $method === 'GET') $authController->verifyEmail();
+if ($path === '/resend-verification' && $method === 'POST') $authController->resendVerification();
 if ($path === '/logout' && $method === 'POST') $authController->logout();
 if ($path === '/dashboard' && $method === 'GET') $dashboard->index();
 if ($path === '/dashboard/devices' && $method === 'GET') $dashboard->devices();
@@ -211,6 +225,9 @@ if (preg_match('#^/dashboard/devices/([a-f0-9-]{36})/revoke$#i',$path,$m) && $me
 if (preg_match('#^/dashboard/connections/(\d+)/revoke$#',$path,$m) && $method === 'POST') $dashboard->revokeConnection((int)$m[1]);
 if (preg_match('#^/dashboard/devices/([a-f0-9-]{36})/map$#i',$path,$m) && $method === 'POST') $dashboard->mapVisibility($m[1]);
 if ($path === '/admin' && $method === 'GET') $admin->index();
+if ($path === '/admin/mail' && $method === 'POST') $admin->saveMailSettings();
+if ($path === '/admin/integrations/revoke' && $method === 'POST') $admin->revokeIntegration();
+if ($path === '/admin/mail/test' && $method === 'POST') $admin->testMailConnection();
 if (preg_match('#^/admin/pages/(\d+)$#',$path,$m) && $method === 'POST') $admin->savePage((int)$m[1]);
 if (preg_match('#^/admin/navigation/(\d+)$#',$path,$m) && $method === 'POST') $admin->saveNavigation((int)$m[1]);
 if (preg_match('#^/admin/settings/([a-z0-9_-]+)$#',$path,$m) && $method === 'POST') $admin->saveSetting($m[1]);

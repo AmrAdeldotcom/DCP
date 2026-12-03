@@ -2,8 +2,8 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/v1/server-card.schema.json",
   "name": "com.digipl/dcp-cloud",
   "title": "DCP Cloud",
-  "version": "0.17.0",
-  "description": "DCP device identity and connection coordination. Remote MCP transport is not enabled yet.",
+  "version": "0.18.0",
+  "description": "DCP local-first device identity, presence, pairing and read-only Cloud account metadata. Local execution remains on the owner device.",
   "websiteUrl": "https://dcp.digipl.com/",
   "repository": {
     "url": "https://github.com/AmrAdeldotcom/DCP",
@@ -13,15 +13,19 @@
     {
       "src": "https://dcp.digipl.com/favicon.svg",
       "mimeType": "image/svg+xml",
-      "sizes": [
-        "any"
-      ]
+      "sizes": ["any"]
     }
   ],
   "_meta": {
     "com.digipl/dcp": {
-      "status": "discovery-only",
-      "remoteTransport": "not-enabled",
+      "status": "implemented-in-dc17-branch-not-yet-deployed",
+      "remoteTransport": "streamable-http",
+      "endpoint": "https://dcp.digipl.com/mcp",
+      "authorizationServer": "https://dcp.digipl.com/.well-known/oauth-authorization-server",
+      "protectedResource": "https://dcp.digipl.com/.well-known/oauth-protected-resource/mcp",
+      "authentication": "oauth2-authorization-code-pkce-s256",
+      "capabilities": ["read-only-cloud-metadata"],
+      "localExecution": "not-enabled",
       "documentation": "https://dcp.digipl.com/docs"
     }
   }

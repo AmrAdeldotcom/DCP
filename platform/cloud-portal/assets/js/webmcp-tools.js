@@ -9,7 +9,7 @@
       inputSchema: { type: 'object', properties: {}, additionalProperties: false },
       annotations: { readOnlyHint: true, consequentialHint: false },
       execute: async () => ({
-        product: 'DCP — Desktop Connector Platform',
+        product: 'DCP — Device Connectivity Platform',
         cloudRole: 'Identity, device discovery, pairing, consent, presence and short-lived signaling',
         targetRole: 'Execution and final authorization remain on the target device',
         storage: 'MySQL identity/control plane plus private per-account SQLite operational stores',

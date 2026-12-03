@@ -1,0 +1,26 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "dcp-chatgpt-connector",
+  "version": "0.2.2",
+  "displayName": "DCP Cloud Connector",
+  "description": "Read-only access to DCP Cloud device presence, pairing summaries, teams, resources and permission grants.",
+  "author": { "name": "Amr Adel", "email": "info@dcp.digipl.com" },
+  "homepage": "https://dcp.digipl.com",
+  "repository": "https://github.com/AmrAdeldotcom/DCP",
+  "license": "MIT",
+  "capabilities": ["Read"],
+  "defaultPrompt": "Use DCP to inspect registered devices, presence, pairing summaries, published resources, teams and permission grants. Do not attempt local execution.",
+  "longDescription": "Private DCP Cloud connector. OAuth 2.1 authorization code + PKCE, dynamic client registration and read-only Cloud metadata tools. Local files and command execution are not exposed in this release.",
+  "mcpServers": "./.mcp.json",
+  "skills": "./skills",
+  "interface": {
+    "displayName": "DCP Cloud Connector",
+    "shortDescription": "Read-only DCP Cloud device presence, pairing summaries, teams, resources and permission grants.",
+    "longDescription": "OAuth 2.1 and read-only Cloud metadata. Local file and command execution tools are not included.",
+    "developerName": "Amr Adel",
+    "category": "Other",
+    "capabilities": ["Read"],
+    "defaultPrompt": "Use DCP to inspect device and Cloud account metadata without attempting local execution."
+  },
+  "keywords": ["dcp", "devices", "presence", "mcp", "oauth", "remote-connectivity"]
+}

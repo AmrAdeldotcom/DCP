@@ -1,15 +1,18 @@
-# DCP — Desktop Connector Platform
+# DCP — Device Connectivity Platform
 
 > DCP connects a user's own computers. DCP Cloud coordinates account identity, device discovery, pairing, consent, presence and short-lived signaling. DCP Local retains execution and final authorization on the target device.
 
 ## Official resources
 - [DCP official platform](https://dcp.digipl.com/)
+- [About DCP](https://dcp.digipl.com/about)
+- [Platform overview presentation](https://dcp.digipl.com/overview)
 - [Platform documentation](https://dcp.digipl.com/docs)
+- [Contact DCP](https://dcp.digipl.com/contact)
 - [Developer resources](https://dcp.digipl.com/developers)
 - [Security model](https://dcp.digipl.com/security)
 - [Privacy](https://dcp.digipl.com/privacy)
 - [Terms](https://dcp.digipl.com/terms)
-- [Contact DiGiPL support](https://digipl.com/en/contact/)
+- [Official support email](mailto:info@dcp.digipl.com)
 - [OpenAPI 3.1 contract](https://dcp.digipl.com/assets/openapi.yaml)
 - [Markdown documentation](https://dcp.digipl.com/llms.md)
 - [GitHub source repository](https://github.com/AmrAdeldotcom/DCP)
@@ -20,7 +23,9 @@
 - The target device generates its own short-lived pairing PIN. Cloud validates the target-published PIN and invitation; it does not invent the PIN.
 - Public map visibility is opt-in. Only coarse, rounded coordinates may be shown; raw IP addresses and device identifiers are not public.
 - MySQL is the shared identity and control-plane store. Per-account SQLite files hold operational usage snapshots and account operation history. Private files are stored beneath the project-owned .dcp-data directory.
-- No public MCP transport or OAuth marketplace authorization is claimed as released until the endpoint and acceptance tests are enabled.
+- The DC17 development branch now implements OAuth 2.1 authorization-code + PKCE, dynamic client registration, rotating refresh tokens and a read-only Remote MCP tool surface. It is not deployed yet; production activation requires migrations 004–005 and live acceptance tests.
+- The initial Remote MCP release exposes Cloud account metadata only. Local file access and command execution remain disabled until DCP Local permission enforcement and approval tests pass.
+- Planned MCP resource: https://dcp.digipl.com/mcp. Protected-resource metadata: https://dcp.digipl.com/.well-known/oauth-protected-resource/mcp. Authorization metadata: https://dcp.digipl.com/.well-known/oauth-authorization-server. These endpoints are not live until the deployment gate is cleared.
 
 ## API and integration
 The OpenAPI contract documents the device-to-cloud HTTP API. Read it before building a client. Never infer support for an operation that is absent from the contract. The WebMCP browser tools are progressive enhancements and expose public read-only documentation only.
@@ -29,4 +34,4 @@ The OpenAPI contract documents the device-to-cloud HTTP API. Read it before buil
 Search and real-time AI input are permitted. Model training is not permitted by the publisher's Content-Signal preference. Crawlers must also follow the site's robots.txt rules.
 
 ## Support
-For account or platform assistance, use [DiGiPL support](https://digipl.com/en/contact/) or email support@digipl.com.
+For DCP account or platform assistance, use the [DCP contact form](https://dcp.digipl.com/contact) or email info@dcp.digipl.com.

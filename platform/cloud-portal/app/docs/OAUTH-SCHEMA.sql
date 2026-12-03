@@ -1,5 +1,5 @@
--- PLANNED ONLY: apply only with the OAuth 2.1 implementation and reviewed
--- migrations. Every bearer-like credential is stored as a keyed hash, never raw.
+-- Historical design reference. The active deployable schema is ../database/migrations/005_oauth21_remote_mcp.sql.
+-- Every bearer-like credential is stored as a keyed hash, never raw.
 CREATE TABLE oauth_clients (
   client_id VARCHAR(128) NOT NULL PRIMARY KEY,
   client_name VARCHAR(160) NOT NULL,

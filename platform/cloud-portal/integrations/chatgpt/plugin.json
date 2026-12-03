@@ -1,0 +1,15 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "dcp-chatgpt-connector",
+  "version": "0.2.2",
+  "displayName": "DCP Cloud Connector",
+  "description": "Read-only access to DCP Cloud device presence, pairing summaries, teams, resources and permission grants.",
+  "author": { "name": "Amr Adel", "email": "info@dcp.digipl.com" },
+  "homepage": "https://dcp.digipl.com",
+  "repository": "https://github.com/AmrAdeldotcom/DCP",
+  "license": "MIT",
+  "capabilities": ["Read"],
+  "keywords": ["dcp", "devices", "presence", "mcp", "oauth", "remote-connectivity"],
+  "defaultPrompt": "Use DCP to inspect my registered devices, current presence, pairing summaries, published resources, teams and permission grants. Keep all actions read-only.",
+  "longDescription": "Connects an AI client to the DCP Cloud control plane using OAuth 2.1 authorization code with PKCE. The current connector exposes read-only Cloud account metadata only. It does not provide local file access, terminal execution, process control or service management. Those capabilities will remain unavailable until DCP Local permission enforcement and end-to-end approval tests are complete."
+}

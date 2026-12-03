@@ -1,8 +1,36 @@
 # DCP Remote MCP — MVP tool contract
 
-**State:** specification only. No tool below is currently exposed by the production `/mcp` endpoint. `/mcp` returns `503 mcp_not_enabled` until OAuth, transport and tool execution are implemented and tested.
+**State:** partial implementation in the DC17 development branch; not yet deployed to production. The branch now contains OAuth 2.1 authorization-code + PKCE, dynamic client registration, short-lived access tokens, rotating refresh tokens with reuse detection, protected-resource metadata and a Streamable HTTP JSON-RPC endpoint. The production database must receive migrations 004–005 before the endpoint can be enabled safely.
 
-All schemas use JSON Schema 2020-12. Every object sets `additionalProperties: false`. The MCP `tools/list` response must include `title`, `description`, `inputSchema` and `annotations` for each tool. `deviceId` is mandatory for device-specific operations. Account-level tools resolve the authenticated tenant from the OAuth token; clients cannot submit or override `userId`.
+### Currently exposed in the DC17 branch
+
+The initial MCP surface is deliberately read-only and contains exactly these five Cloud account tools:
+
+| Tool | Required OAuth scope |
+|---|---|
+| `dcp_cloud_list_devices` | `cloud.devices.read` |
+| `dcp_cloud_pairing_overview` | `cloud.devices.read` |
+| `dcp_cloud_resource_discover` | `cloud.resources.read` |
+| `dcp_cloud_list_teams` | `cloud.teams.read` |
+| `dcp_cloud_list_resource_grants` | `cloud.grants.read` |
+
+Local file access, file mutation, process listing, terminal execution and service management are **not exposed** by this first release. The consent screen states this explicitly. Cloud does not execute commands on a device.
+
+**Execution blocker:** the legacy `remote_terminal_requests` path currently stores `command_text` in the Cloud database. It must not be reused by an external MCP client. Before adding any terminal tool, replace that path with a target-device-encrypted request envelope, target-device signature verification, local permission-policy enforcement, explicit owner approval where required, and signed result delivery. A Cloud-side `terminal.full` pairing alone is not sufficient evidence that the encrypted execution path is complete.
+
+### OAuth security contract
+
+- Public OAuth clients use authorization code + PKCE S256; dynamic registration accepts only HTTPS callback hosts for supported AI platforms.
+- The resource audience is exactly `https://dcp.digipl.com/mcp`.
+- Access tokens expire after 15 minutes. `offline_access` enables 30-day refresh tokens with rotation and family-wide revocation on reuse.
+- Authorization codes and bearer tokens are stored as HMAC hashes, never raw credentials.
+- The OAuth consent screen is bound to the signed-in, email-verified DCP account and protected by CSRF.
+- MCP tools declare per-tool OAuth scopes. `tools/list` is discoverable; `tools/call` requires a valid bearer token and the tool's scope.
+- The protected-resource metadata is available at `/.well-known/oauth-protected-resource/mcp`; the authorization-server metadata is at `/.well-known/oauth-authorization-server`.
+
+All remaining schemas in this document describe planned local-device tools. They are not returned by `tools/list` and must remain unavailable until DCP Local permission enforcement, queue/result signing, approval and end-to-end tests are complete.
+
+All schemas use JSON Schema 2020-12. Every object sets `additionalProperties: false`. The MCP `tools/list` response includes `title`, `description`, `inputSchema`, `annotations` and OAuth security metadata for each exposed tool. `deviceId` is mandatory for future device-specific operations. Account-level tools resolve the authenticated tenant from the OAuth token; clients cannot submit or override `userId`.
 
 ## Common schema fragments
 

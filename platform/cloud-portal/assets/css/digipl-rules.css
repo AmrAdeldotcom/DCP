@@ -1,0 +1,50 @@
+/* DiGiPL-DS — digipl-rules.css
+   قواعد الألوان الموحّدة + المنيوهات + ثيم الدارك (تُحمَّل بعد components)
+   الفكرة: نص الويدجت لا يخرج إلا عن: الكحلي/الأحمر (العلامة) + الأبيض/الأسود حسب المود؛
+   والمنيوات (أي قائمة منسدلة) خلفيتها معتمة دائمًا — لا شفافية. */
+
+/* --- أسطح المنيوهات: معتمة دائمًا --- */
+:root { --digipl-menu-surface: #ffffff; }
+[data-theme="dark"] { --digipl-menu-surface: #0e1e2c; }
+.digipl-dropdown__menu { background: var(--digipl-menu-surface) !important; }
+[data-theme="dark"] .digipl-dropdown__menu {
+  background: var(--digipl-menu-surface) !important;
+  box-shadow: 0 18px 44px -12px rgba(0,0,0,.75) !important;
+}
+.digipl-dropdown__menu,
+.ds-nav-backdrop { -webkit-backdrop-filter: none; backdrop-filter: none; }
+[data-theme="dark"] .digipl-dropdown__item:hover { background: rgba(255,255,255,.08); }
+[data-theme="dark"] .digipl-dropdown__item--danger { color: var(--digipl-danger-text); }
+
+/* --- كحلي النص: كحلي فاتح / أبيض في الدارك (للمكوّنات التي تعتمد primary-lo مباشرة) --- */
+[data-theme="dark"] {
+  --digipl-text: #eef5fa;
+  --digipl-text-soft: #c3d4e0;
+  --digipl-text-muted: #93a9ba;
+  --digipl-surface: #0f2130;
+  --digipl-surface-2: #15293a;
+  --digipl-border: #1e3a4f;
+  --digipl-border-strong: #2c4d66;
+  --digipl-accent-soft: rgba(255,255,255,.09);
+  --digipl-accent-lo: #ffb9b2;
+  --digipl-danger-soft: rgba(194, 37, 40, .16);
+  --digipl-primary-soft: rgba(255,255,255,.09);
+}
+
+/* الرقاقات الناعمة (soft) في الدارك: أسطح بيضاء هادئة — لا أحمر ثانوي */
+[data-theme="dark"] .digipl-badge--soft-accent { background: rgba(255,255,255,.10); color: #f3f7fa; }
+[data-theme="dark"] .digipl-badge--soft-primary { background: rgba(255,255,255,.10); color: #f3f7fa; }
+[data-theme="dark"] .digipl-text-accent { color: var(--digipl-accent-text); }
+[data-theme="dark"] .digipl-text-danger { color: var(--digipl-danger-text); }
+
+/* روابط وفواصل: الأحمر لا يُستعمل كلون ثانوي في الدارك — أزرار/شعار/PL فقط */
+a { color: var(--digipl-link, var(--digipl-accent)); text-decoration: none; }
+[data-theme="dark"] a { --digipl-link: #dbe9f3; }
+a:hover { text-decoration: underline; }
+a.digipl-logo, a.digipl-crumb, a.digipl-btn, .digipl-chip a { text-decoration: none; }
+[data-theme="dark"] a.digipl-btn--soft-accent,
+[data-theme="dark"] .digipl-btn--soft-accent { background: rgba(255,255,255,.1); color: #f3f7fa; }
+
+/* خطوط تفصيلية ثانوية في الدارك تكون بيضاء شفافة لا حمراء */
+[data-theme="dark"] .digipl-progress--accent .digipl-progress__bar { background: linear-gradient(90deg, #d8e6f0, #b7cddd); }
+[data-theme="dark"] .digipl-card__header, [data-theme="dark"] .digipl-card__footer { border-color: rgba(255,255,255,.07); }

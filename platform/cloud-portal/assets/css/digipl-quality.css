@@ -1,0 +1,9 @@
+/* DiGiPL-DS World-Class Quality Layer — Vanilla CSS only */
+.digipl-skip-link{position:fixed;inset-inline-start:12px;top:8px;z-index:10000;padding:9px 14px;border-radius:8px;background:#02334E;color:#fff;font-weight:700;transform:translateY(-160%);transition:transform 120ms ease}.digipl-skip-link:focus{transform:translateY(0)}
+img{height:auto}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+@media (forced-colors:active){:focus-visible{outline:2px solid CanvasText!important;box-shadow:none!important}.digipl-skip-link{border:2px solid ButtonText}}
+@media (max-width:600px){html{overflow-x:hidden}.digipl-skip-link{font-size:14px}}
+
+.digipl-visually-hidden{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}
