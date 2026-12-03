@@ -159,3 +159,22 @@ The initial 0.1.0 direct-STDIO prototype is superseded. Do not submit the 0.1.0 
 - ZIP SHA-256: 034b039edc41f28bea413544515d952f0bd553f32e99c5155d5adfc90d330dc3.
 - The package is not submitted, approved, installed or connected. OpenAI desktop-only local MCP partner allowlisting remains required. ChatGPT Go eligibility for this distinct route is unspecified.
 - Scope grants are standing permissions, not per-call DCP approvals. ChatGPT may separately request confirmation for write/modify actions. The owner can revoke the DCP token locally at any time.
+
+
+### Local pairing PIN rotation fix — Session 052
+
+The DCP Local app remains the source of the rotating pairing PIN. The local device derives it from its stable device UUID and protected local key in 30-second slots; Cloud stores only the hash and expiry. The previous UI rotated the displayed local PIN without publishing each new slot, so Cloud could still be checking the previous PIN. The invitation-creation path also ignored PIN publication failure.
+
+Fixed:
+- A pairing invitation is not created unless Cloud acknowledges the current locally generated PIN.
+- While an invitation is active, each new local PIN slot is synchronized to Cloud.
+- The local app remembers the last published slot to avoid duplicate Cloud requests; the Cloud registration limit remains 120/hour.
+- On invite expiry, local-only mode resumes.
+- The UI refreshes just after the PIN slot boundary, shows sync-error separately, and blocks copy unless the invite is active and the current PIN is synchronized.
+- Creation of an invitation refreshes the header immediately.
+
+Verification:
+- Full platform/tests/run.php exit 0.
+- Device-priority UI contract 20/20.
+- Production unauthenticated /api/v1/pairing-pin returns 401; authenticated local CloudService publication returned cloud_registered=true. Only a short-lived PIN cache entry was created; no invitation code or pairing request was created.
+- Detailed design and test evidence: platform/docs/DCP-PAIRING-PIN-ROTATION-DC17.md.
