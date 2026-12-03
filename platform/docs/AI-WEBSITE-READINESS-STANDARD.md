@@ -39,12 +39,12 @@ Reusable release checklist for every DiGiPL website. This is an engineering base
 - Offer a Markdown representation such as /llms.md or content negotiation with Accept: text/markdown.
 - Advertise documentation and OpenAPI links with HTTP Link response headers.
 - Keep OpenAPI schemas accurate and versioned.
-- Publish an MCP Server Card only when its metadata truthfully describes the actual server. Do not advertise a disabled transport as active.
+- Publish an MCP Server Card only when its metadata truthfully describes the actual server. A discovery-only card with no remote transport is metadata, not a connectable MCP server. Do not advertise a disabled transport as active.
 
 ## Agent interaction
 - Add WebMCP progressively where it provides useful, scoped tools. Use feature detection and preserve the normal human interface.
 - Default public-page tools to read-only. Require authentication, tenant checks, confirmation and server-side authorization for private or consequential actions.
-- Publish MCP Server Card metadata for an actually implemented MCP server; ensure the advertised endpoint, transport and authentication work.
+- Publish MCP Server Card metadata for an actually implemented MCP server; ensure the advertised endpoint, transport and authentication work. The current Server Card extension is experimental, so pin and validate against its current schema before marketplace submission.
 - Validate MCP initialize, tools/list, tool calls, error handling, tenant isolation and revocation before marketplace submission.
 
 ## Release acceptance
@@ -52,3 +52,7 @@ Reusable release checklist for every DiGiPL website. This is an engineering base
 - Test with JavaScript disabled and with a crawler-like user agent.
 - Verify no secrets, account pages, raw IPs or private API data are exposed.
 - Re-run the same external AI-readiness audit after deployment and record before/after scores and evidence.
+
+## Protocol references
+- MCP Server Card extension: https://github.com/modelcontextprotocol/ext-server-card
+- SEP-2127 Server Cards: https://github.com/modelcontextprotocol/modelcontextprotocol/blob/main/seps/2127-mcp-server-cards.md

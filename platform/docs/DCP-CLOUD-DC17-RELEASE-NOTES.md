@@ -65,7 +65,7 @@ The reusable implementation checklist is in [AI-WEBSITE-READINESS-STANDARD.md](A
 
 DC17 now publishes Content Signals, truthful sitemap lastmod dates, JSON-LD for Organization/SoftwareApplication/WebSite/WebPage, machine-readable publisher contact information, public About/Contact/Privacy/Terms links, llms.txt, llms.md, Markdown content negotiation, HTTP Link headers, public read-only WebMCP tools and an MCP Server Card.
 
-The MCP Server Card is intentionally discovery-only and explicitly states that remote MCP transport is not enabled. The card must not be presented as a working remote MCP server or a completed marketplace integration. OAuth, remote MCP transport, authenticated account-scoped tools and marketplace submission remain future acceptance work.
+The MCP Server Card is published at /.well-known/mcp-server-card with application/mcp-server-card+json, CORS, ETag and conditional GET support. It is intentionally discovery-only, has no remotes, and explicitly states that remote MCP transport is not enabled. The Server Card extension remains experimental. The card must not be presented as a working remote MCP server or a completed marketplace integration. OAuth, remote MCP transport, authenticated account-scoped tools and marketplace submission remain future acceptance work.
 
 The AI-readiness audit has not yet been re-run after deployment; do not claim a new score until the external audit produces one.
 
@@ -78,7 +78,7 @@ The AI-readiness audit has not yet been re-run after deployment; do not claim a 
 | Project secrets lived outside the agreed project root | Active .env now lives in .dcp-data/.env; old private directory was archived inside .dcp-data and removed from the home directory. |
 | Operations dashboard did not aggregate device-local usage | Monthly snapshots are stored per device in the account SQLite database and aggregated across active linked devices. |
 | AI readiness lacked structured data and agent discovery | Added JSON-LD, Content Signals, Markdown, Link headers, WebMCP read-only tools and honest MCP discovery metadata. |
-| Mobile and dark-mode visual regressions | Responsive styles and theme-aware map colors remain in the deployed asset set; physical-device acceptance should still be completed. |
+| Mobile and dark-mode visual regressions | Responsive styles were preview-tested at a 500px mobile viewport. Dark-mode map dots and the DCP mark now retain blue while red remains red. Physical iOS/Android acceptance should still be completed. |
 
 ## Local contract tests
 
