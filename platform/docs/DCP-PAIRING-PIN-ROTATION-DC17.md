@@ -1,6 +1,6 @@
 # DCP Local pairing PIN — local generation and active-invitation rotation
 
-**Session:** DC17 / 2026-12-03  
+**Session:** DC17 / 2026-12-03
 **Status:** implementation and test suite PASS; production PIN publication smoke test PASS.
 
 ## Ownership and identity
