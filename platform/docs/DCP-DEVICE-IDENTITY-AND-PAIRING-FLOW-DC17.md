@@ -1,6 +1,6 @@
 # DCP DC17 — Device Identity and Pairing Flow
 
-**Status:** Implemented in the local DC17 worktree; automated contracts pass. Production Cloud deployment and real-device acceptance are pending.
+**Status:** Local identity/PIN implementation and local MCP HTTP execution are verified. The private Cloud API now has an idempotent local-owned registration implementation with 12 isolated checks and a passing full Cloud contract suite; it is not deployed. Production Cloud status and real-device acceptance remain pending.
 
 ## 1. Design boundary
 
@@ -78,11 +78,17 @@ The local MCP host is separate from the DCP Cloud Remote MCP endpoint. The Cloud
 - Direct local STDIO MCP smoke test: initialize PASS; tools/list PASS; 17 tools in the read-only profile; dcp_get_status call PASS.
 - Full local profile discovery exposes 56 tools across filesystem, terminal, browser, process, memory and Cloud pairing operations.
 - Full-profile safe smoke tests: dcp_fs_list at the workspace root PASS; dcp_fs_read of this technical document PASS; dcp_terminal_execute with pwd PASS (exit code 0). No file write, deletion or other terminal mutation was executed.
+- Canonical DCP.app Build 133 was opened and the loopback HTTP service returned HTTP 200 on / and /api/status; unauthenticated POST /mcp returned HTTP 401.
+- Scoped local HTTP MCP tests passed for initialize, tools/list, dcp_get_status, dcp_resource_discover, dcp_resource_invoke (exact response DCP_LOCAL_OK), dcp_terminal_execute (pwd, exit 0) and dcp_fs_read. Every temporary test token was revoked.
+- DCP Local started its bundled Gemma 3 1B Q8_0 llama.cpp model through its own local API; the model became ready on loopback port 63000 during the test.
+- GET /api/cloud/pairing-pin returned a valid local six-digit PIN with cloud_registered=false; after the 30-second slot expired, the next PIN was valid and different. This confirms local PIN creation/rotation does not depend on Cloud.
+- Cloud production currently still runs the legacy anonymous registration route, which generates a different device ID. The matching local-owned Cloud registration implementation is in the private worktree only; deployment is gated by Hostinger quota recovery and a fresh full backup.
+- Actual DCP Local CloudService client + disposable HTTP mock registrar E2E passed 7/7 checks, including stable identity, idempotent registration, encrypted local credential and keyed Cloud hash.
 - Codex local MCP configuration points to the first-party PHP STDIO host with the full tool profile, memory tools enabled and approval mode set to prompt. This is a Codex-local connection, not proof that the ChatGPT web connector is connected.
 
 ## 8. Outstanding acceptance gates
 
-1. Verify the DCP Local UI is running on its configured port 60776.
+1. DCP Local UI startup and port 60776 were verified during Session 049; repeat after the next installed-app update and confirm the PIN visually.
 2. Install the updated local app and verify the PIN appears at startup and rotates on a real device.
 3. Pair a second physical device using stable Device ID + current PIN + separate invitation code.
 4. Deploy the matching Cloud registration/OAuth/MCP code only after a verified full backup and Hostinger quota recovery.
