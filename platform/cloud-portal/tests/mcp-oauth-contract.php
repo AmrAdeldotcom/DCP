@@ -16,9 +16,11 @@ $htaccess=$read('.htaccess');
 $oauthResourceRule=strpos($htaccess,'oauth-protected-resource');
 $oauthServerRule=strpos($htaccess,'oauth-authorization-server');
 $dotDenyRule=strpos($htaccess,'RewriteRule (^|/)[.] - [F,L]');
+$oauthResourceRoute=str_contains($htaccess,'RewriteRule ^\\.well-known/oauth-protected-resource(?:/mcp)?$ index.php [QSA,L]');
+$oauthServerRoute=str_contains($htaccess,'RewriteRule ^\\.well-known/oauth-authorization-server$ index.php [QSA,L]');
 $checks=[
 'Well-known OAuth metadata and MCP endpoints are routed' => str_contains($index,'/.well-known/oauth-protected-resource') && str_contains($index,'/.well-known/oauth-authorization-server') && str_contains($index,"'/oauth/register'") && str_contains($index,"'/oauth/authorize'") && str_contains($index,"'/oauth/token'") && str_contains($index,"'/oauth/revoke'") && str_contains($index,"'/mcp'"),
-'Apache explicitly routes OAuth discovery metadata before the dot-path deny rule' => $oauthResourceRule!==false && $oauthServerRule!==false && $dotDenyRule!==false && $oauthResourceRule<$dotDenyRule && $oauthServerRule<$dotDenyRule,
+'Apache explicitly routes OAuth discovery metadata before the dot-path deny rule' => $oauthResourceRoute && $oauthServerRoute && $oauthResourceRule!==false && $oauthServerRule!==false && $dotDenyRule!==false && $oauthResourceRule<$dotDenyRule && $oauthServerRule<$dotDenyRule,
 'Protected-resource metadata identifies the exact MCP resource and authorization server' => str_contains($oauth,"'resource'=>OAuthService::RESOURCE") && str_contains($oauth,"'authorization_servers'=>[OAuthService::ISSUER]"),
 'Authorization server advertises code + PKCE S256, DCR and refresh-token rotation' => str_contains($oauth,"'grant_types_supported'=>['authorization_code','refresh_token']") && str_contains($oauth,"'code_challenge_methods_supported'=>['S256']") && str_contains($oauth,"'registration_endpoint'") && str_contains($oauth,"'token_endpoint_auth_methods_supported'=>['none']"),
 'Authorization consent is CSRF-protected and bound to the signed-in account' => str_contains($oauth,'Session::verifyCsrf') && str_contains($oauth,'issueAuthorizationCode($request,(int)$userId'),
