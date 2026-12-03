@@ -128,3 +128,18 @@ The existing physical-device WebRTC terminal path already uses Cloud signaling o
 - [ ] Provide a stable public HTTPS endpoint separate from the private tunnel.
 - [ ] Complete publisher verification, automated checks and OpenAI review.
 - [ ] Publish only after approval and owner review.
+
+
+## Session 052 — Desktop-only local MCP package (2026-12-03)
+
+- Prepared platform/openai-plugins/dcp-local-desktop version 0.1.0 and ZIP platform/openai-plugins/releases/dcp-local-desktop-0.1.0.zip.
+- The package launches the existing DCP Core PHP STDIO MCP host. Its launcher discovers the platform from the running local PHP service or an explicit DCP_PLATFORM_ROOT; no owner-specific filesystem path is embedded in the package.
+- The package forcibly sets DCP_MCP_READ_ONLY=1. A disposable-UserData runtime smoke test completed initialize, tools/list (17 tools) and dcp_get_status; terminal execution, terminal writes, filesystem writes/deletes/edits, process termination, browser interaction and pairing administration were absent. The test deliberately supplied DCP_MCP_READ_ONLY=0 and verified the launcher still forced read-only mode.
+- Package contract: 16/16; PHP lint and all JSON manifests pass; ZIP integrity passes. Archive SHA-256: 4744b65fbe4d416a673d7f4632ed7465f6c17e45f0c41154a2b03c588d701012.
+- OpenAI's current desktop-only submission guide limits local MCP submissions to approved partners. The submitting Platform organization must be allowlisted by an OpenAI representative before upload. This is an owner action; no submission, approval, installation or ChatGPT connection has occurred. Do not infer ChatGPT Go eligibility for this route.
+- Security boundary: the existing full STDIO MCP profile does not provide a DCP-side per-call approval gate for the MCP caller; therefore this package remains read-only. A write-capable package must not be created until local approval/scope enforcement, audit and revocation are added and tested.
+- Existing Cloud connector 0.2.2 remains a separate read-only remote connector. Production /mcp is still HTTP 404 and OAuth discovery remains HTTP 403; it is not connected.
+- Live production homepage audit: title still says “DCP — Desktop Connector Platform”; Organization JSON-LD has no address field; homepage has no local About link and Contact points to digipl.com; /about and /contact return redirects. The source-side readiness fixes are not deployed.
+- A fresh Hostinger backup set dc17-predeploy-20261203T190856Z was found. Both SHA-256 entries pass; project tar lists 364 entries and passes tar integrity; database gzip passes gzip -t. Restore rehearsal was not performed. Backup includes protected .dcp-data runtime files (including .env and tenant SQLite); .dcp-data is mode 0700, .env 0600, backup directories 0700, and HTTP requests for private .dcp-data files return 403.
+- Hostinger max_connections_per_hour=500 recovery remains unconfirmed. No database probe, migration or deployment was attempted.
+- Full DCP Cloud contract suite PASS (80 PHP files linted; OAuth/MCP 14/14; Mail/Contact 12/12; SMTP 6/6; mobile 7/7; Design System PASS). Full DCP Local platform suite exit 0. The 114 pre-existing dirty worktree entries were preserved; no broad staging was used.

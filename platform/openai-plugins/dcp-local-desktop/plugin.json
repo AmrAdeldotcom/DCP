@@ -1,0 +1,18 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "dcp-local-desktop",
+  "version": "0.1.0",
+  "displayName": "DCP Local — Desktop",
+  "description": "Connect ChatGPT Desktop to the locally installed DCP Core MCP server using a read-only, device-local profile.",
+  "author": {
+    "name": "Amr Adel"
+  },
+  "homepage": "https://dcp.digipl.com",
+  "repository": "https://github.com/AmrAdeldotcom/DCP",
+  "license": "MIT",
+  "capabilities": ["Read"],
+  "keywords": ["dcp", "local-mcp", "desktop-only", "device-connectivity", "filesystem-read", "local-ai"],
+  "defaultPrompt": "Use DCP Local to inspect this device's DCP status, local resources, workspace files and approved read-only context. This package is read-only; do not attempt writes, terminal execution, process termination, pairing changes or browser interaction.",
+  "longDescription": "A desktop-only local MCP integration for DCP Core. It launches the DCP-installed PHP STDIO MCP host on the user's computer and forces the read-only tool profile. It does not connect through Desktop Commander, expose a public endpoint, or include device credentials or user data.",
+  "mcpServers": "./.mcp.json"
+}
