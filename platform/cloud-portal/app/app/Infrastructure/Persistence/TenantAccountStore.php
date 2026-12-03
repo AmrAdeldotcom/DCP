@@ -75,6 +75,49 @@ final class TenantAccountStore
         @chmod($path . '-shm', 0600);
     }
 
+    /** Import one anonymous trial snapshot exactly once into this account tenant. */
+    public function importTrialSnapshot(array $snapshot): void
+    {
+        $trialHash = (string)($snapshot['trial_hash'] ?? '');
+        if (!preg_match('/^[a-f0-9]{64}$/', $trialHash)) {
+            throw new RuntimeException('Invalid trial snapshot identity.');
+        }
+        $this->pdo->exec('BEGIN IMMEDIATE');
+        try {
+            $marker = $this->pdo->prepare('SELECT meta_value FROM store_meta WHERE meta_key=?');
+            $marker->execute(['trial_import:' . $trialHash]);
+            if ($marker->fetchColumn()) {
+                $this->pdo->exec('COMMIT');
+                return;
+            }
+            foreach (($snapshot['usage'] ?? []) as $row) {
+                if (!is_array($row)) continue;
+                $device = (string)($row['device_id'] ?? '');
+                $month = (string)($row['month'] ?? '');
+                if (!preg_match('/^[a-f0-9-]{36}$/i', $device) || !preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $month)) continue;
+                $statement = $this->pdo->prepare(
+                    'INSERT INTO usage_monthly(device_id,month,request_count,updated_at) VALUES(?,?,?,?)
+                     ON CONFLICT(device_id,month) DO UPDATE SET
+                     request_count=MAX(usage_monthly.request_count,excluded.request_count),
+                     updated_at=MAX(usage_monthly.updated_at,excluded.updated_at)'
+                );
+                $statement->execute([$device, $month, max(0, min(2000000000, (int)($row['request_count'] ?? 0))), (string)($row['updated_at'] ?? gmdate('Y-m-d\TH:i:s\Z'))]);
+            }
+            foreach (($snapshot['operations'] ?? []) as $row) {
+                if (!is_array($row)) continue;
+                $requestId = (string)($row['request_id'] ?? '');
+                if ($requestId === '' || strlen($requestId) > 100) continue;
+                $statement = $this->pdo->prepare('INSERT OR IGNORE INTO operations(device_id,operation_code,source,status,duration_ms,request_id,created_at) VALUES(?,?,?,?,?,?,?)');
+                $statement->execute([$row['device_id'] ?? null, substr((string)($row['operation_code'] ?? ''), 0, 120), (string)($row['source'] ?? 'system'), max(0, (int)($row['status'] ?? 0)), max(0, min(120000, (int)($row['duration_ms'] ?? 0))), $requestId, (string)($row['created_at'] ?? gmdate('Y-m-d\TH:i:s\Z'))]);
+            }
+            $this->pdo->prepare('INSERT INTO store_meta(meta_key,meta_value) VALUES(?,?)')->execute(['trial_import:' . $trialHash, gmdate('c')]);
+            $this->pdo->exec('COMMIT');
+        } catch (Throwable $error) {
+            if ($this->pdo->inTransaction()) $this->pdo->rollBack();
+            throw $error;
+        }
+    }
+
     public function upsertUsage(string $deviceId, string $month, int $requests): void
     {
         if (!preg_match('/^[a-f0-9-]{36}$/i', $deviceId) ||

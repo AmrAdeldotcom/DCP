@@ -10,6 +10,7 @@ php "$ROOT/tests/mcp-oauth-contract.php"
 php "$ROOT/tests/dc16-performance-usage-contract.php"
 php "$ROOT/app/tests/test-single-db-connection-contract.php"
 php "$ROOT/tests/tenant-account-store-contract.php"
+php "$ROOT/tests/trial-tenant-store-contract.php"
 find "$ROOT/app" "$ROOT/legacy" "$ROOT/tests" -name '*.php' -print0 | xargs -0 -n1 php -l >/tmp/dcp-cloud-php-lint.txt
 php -l "$ROOT/index.php" >>/tmp/dcp-cloud-php-lint.txt
 node --check "$ROOT/assets/js/world-map.js"
