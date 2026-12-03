@@ -98,6 +98,10 @@ final class CloudService implements CloudTerminalCloudClient {
             $device=$this->ensureDevice();
             $heartbeat=$this->request('POST','/devices/heartbeat',[],$device['device_token']);
             // Heartbeat includes paired-device and pending-request snapshots. One
+    public function heartbeat():array {
+        $device=$this->ensureDevice();
+        return $this->request('POST','/devices/heartbeat',[],$device['device_token'],2,4,false);
+    }
             // HTTP request means one MySQL connection per poll, not three.
             $paired=array_values($heartbeat['devices']??[]);$requests=array_values($heartbeat['pairing_requests']??[]);$warnings=[];
             if(!array_key_exists('devices',$heartbeat)||!array_key_exists('pairing_requests',$heartbeat))$warnings[]='Cloud server needs the consolidated heartbeat update to provide pairing details.';
