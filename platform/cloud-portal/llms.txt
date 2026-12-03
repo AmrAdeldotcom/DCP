@@ -23,7 +23,7 @@
 - The target device generates its own short-lived pairing PIN. Cloud validates the target-published PIN and invitation; it does not invent the PIN.
 - Public map visibility is opt-in. Only coarse, rounded coordinates may be shown; raw IP addresses and device identifiers are not public.
 - MySQL is the shared identity and control-plane store. Per-account SQLite files hold operational usage snapshots and account operation history. Private files are stored beneath the project-owned .dcp-data directory.
-- The DC17 development branch now implements OAuth 2.1 authorization-code + PKCE, dynamic client registration, rotating refresh tokens and a read-only Remote MCP tool surface. It is not deployed yet; production activation requires migrations 004–005 and live acceptance tests.
+- The DC17 development branch now implements OAuth 2.1 authorization-code + PKCE, dynamic client registration, rotating refresh tokens and a read-only Remote MCP tool surface. It is not deployed yet; production activation requires migrations 003–005, Hostinger quota recovery, a fresh verified full backup and live acceptance tests.
 - The initial Remote MCP release exposes Cloud account metadata only. Local file access and command execution remain disabled until DCP Local permission enforcement and approval tests pass.
 - Planned MCP resource: https://dcp.digipl.com/mcp. Protected-resource metadata: https://dcp.digipl.com/.well-known/oauth-protected-resource/mcp. Authorization metadata: https://dcp.digipl.com/.well-known/oauth-authorization-server. These endpoints are not live until the deployment gate is cleared.
 

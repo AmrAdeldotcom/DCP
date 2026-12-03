@@ -32,7 +32,7 @@ The target device generates the six-digit PIN from its stable ID, protected loca
 Use the [DCP contact form](https://dcp.digipl.com/contact) or email info@dcp.digipl.com.
 
 ## AI integration status
-The private DC17 worktree implements OAuth 2.1 authorization-code + PKCE, dynamic client registration, rotating refresh tokens and a read-only Remote MCP tool surface. It is not deployed yet; production activation requires migrations 004–005, the Hostinger quota/backup gates and live acceptance tests. The initial MCP release exposes Cloud account metadata only; local file access and command execution remain disabled until DCP Local permission enforcement and approval tests pass.
+The private DC17 worktree implements OAuth 2.1 authorization-code + PKCE, dynamic client registration, rotating refresh tokens and a read-only Remote MCP tool surface. It is not deployed yet; production activation requires migrations 003–005, the Hostinger quota/backup gates and live acceptance tests. The initial MCP release exposes Cloud account metadata only; local file access and command execution remain disabled until DCP Local permission enforcement and approval tests pass.
 
 The ChatGPT connector package is private and read-only; it is not connected. ChatGPT custom MCP access must be tested from an eligible plan/workspace.
 
