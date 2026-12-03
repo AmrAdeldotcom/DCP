@@ -22,7 +22,9 @@ The private Cloud deployment workspace contains an OAuth 2.1 authorization-code 
 - team membership
 - owner resource-grant inventory
 
-The private connector package has been updated to version 0.2.0 and uses OAuth dynamic client registration. It advertises read-only capabilities only. The package has not been connected to ChatGPT, and the Cloud implementation has not been deployed.
+The private connector package has been updated to version 0.2.2 and uses OAuth dynamic client registration. It advertises read-only capabilities only. The package has not been connected to ChatGPT, and the Cloud implementation has not been deployed.
+
+Current OpenAI guidance: custom MCP connections are available on ChatGPT Business and Enterprise/Edu; Pro can connect custom MCP servers with read/fetch-only permissions. Go is not listed as eligible. Custom MCP connections are web-only. Because this DCP release is read-only, Pro may be sufficient where the feature is enabled; verify availability in the account before planning the connection. See https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt.
 
 Local file access, process control, terminal execution and service management remain disabled in the external connector until the encrypted gateway and owner-approval flow pass a real-device end-to-end test.
 
@@ -36,9 +38,15 @@ The target DCP device generates its rotating 30-second pairing PIN locally from 
 
 Account-level monthly usage is aggregated across linked devices in tenant-local SQLite storage. Operation history is durable and request-id idempotent. The design avoids using the Hostinger MySQL hourly connection quota as a high-frequency rate-limit or cleanup counter.
 
+## DiGiPL Design System integration
+
+The private Cloud workspace now loads the DiGiPL rules layer, quality layer and Quickbar CSS in both public and authenticated layouts. Network FX and a DCP-adapted Quickbar are loaded after the core script. The Quickbar provides DCP-specific page search/navigation, theme, fullscreen, Network FX, back-to-top and nine-locale language routing. The public controller, locale strings, structured data, WebMCP metadata and llms resource now use the correct product name: Device Connectivity Platform.
+
+These are private Cloud workspace changes and have not been deployed. The Design System integration contract passes seven checks. The served DCP World Hero demo was manually checked for its five metadata/quality markers; the official DiGiPL-DS linter still needs to be run after its source path is located.
+
 ## Verification completed in this checkpoint
 
-- Cloud Portal PHP lint: 68 PHP files passed.
+- Cloud Portal PHP lint: 77 PHP files passed, including contract files.
 - Cloud contract suite: passed, including tenant isolation, mail/contact, AI visibility, usage aggregation, device heartbeat, MCP/OAuth contracts and admin consent revocation.
 - OAuth service contract: PKCE S256, exact redirect/resource validation, single-use codes, hashed bearer storage, refresh rotation and token-family reuse detection passed.
 - MCP HTTP harness: metadata discovery, DCR, initialize, tools/list, OAuth security metadata, unauthenticated tools/call challenge and Origin rejection passed.
@@ -46,7 +54,7 @@ Account-level monthly usage is aggregated across linked devices in tenant-local 
 
 ## Production and independence gates
 
-1. Apply the reviewed Cloud database migrations only after a fresh full backup and Hostinger quota recovery.
+1. Locate the DiGiPL-DS source path, run its official linter and correct the DCP World Hero demo kicker; then apply the reviewed Cloud database migrations only after a fresh full backup and Hostinger quota recovery.
 2. Deploy the private Cloud OAuth/MCP implementation and verify it against the production database.
 3. Connect the private ChatGPT connector from an eligible ChatGPT workspace and confirm the OAuth consent/revocation lifecycle.
 4. Extend the encrypted External Agent Gateway only after target-device approval, encrypted payload delivery, signed result return and real-device tests pass.
