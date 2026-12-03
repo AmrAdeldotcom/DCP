@@ -16,15 +16,12 @@
 - Device pairing PIN (6 digits, 30-second slot), invitation code (24-hour TTL in the deployable workspace), device-side approval and pairing scope management are enabled.
 - The `/instinct` browser fallback is available for owner-approved `workspace.read` only. Requests and results are AES-GCM ciphertext in Cloud; RSA private keys and decryption remain on DCP Local.
 
-## Not implemented / not to be advertised yet
+## Not enabled in production / not to be advertised as live
 
-- OAuth 2.1 authorization server, PKCE, DCR, token rotation/revocation.
-- MCP Streamable HTTP tools. `/mcp` deliberately returns `503 mcp_not_enabled`.
-- Web Terminal / remote PTY through the browser fallback; current browser fallback is read-only workspace access only.
-- General MCP async job queue and signed command delivery. External Agent encrypted browser messages have a bounded 30-minute GC.
-- Billing/subscription plans, payment gateway, email verification and password reset.
-- End-to-end tests with Claude, Gemini or OpenAI connectors.
-- Legal approval of Privacy Policy and Terms of Service.
+- OAuth 2.1 + PKCE, DCR, token rotation/revocation and read-only Streamable HTTP MCP are implemented and contract-tested in the later DC17 source branch, but are not deployed to Hostinger.
+- Production /mcp and OAuth discovery are not live. The last read-only checks returned 404 for /mcp and 403 for OAuth discovery metadata.
+- Production migrations 003, 004 and 005 are not applied. Hostinger quota recovery and a fresh verified full project/database backup are mandatory before deployment.
+- Web Terminal / remote PTY through the browser fallback is not part of Remote MCP. The current browser fallback remains read-only workspace access only.
 
 ## Existing account data
 
@@ -91,5 +88,19 @@ Before deployment, a private backup was created at `/home/u163155085/dcp-backups
 - Historical monthly usage is imported once per account from the legacy MySQL rollup table. The old table remains available for rollback.
 - Device API operation audit reuses the identity already resolved by the authenticated request instead of repeating token lookups.
 - Added the reusable DiGiPL AI Website Readiness Standard, Content Signals, updated sitemap lastmod values, llms.txt/llms.md/docs.md, Markdown content negotiation, HTTP Link discovery headers, JSON-LD graph, public read-only WebMCP tools and an honest discovery-only MCP Server Card.
-- The MCP Server Card explicitly states that remote MCP transport is not enabled. Marketplace readiness must not be claimed until OAuth and a real MCP transport pass acceptance tests.
+- The MCP Server Card identifies the Streamable HTTP/OAuth endpoint as implemented in the DC17 branch but not yet deployed. Marketplace readiness must not be claimed until production OAuth and MCP acceptance tests pass.
 - Production deployment remains pending until the complete static file set, account SQLite store, secret migration and HTTP-denial checks pass on Hostinger.
+
+
+## DC17 release correction — 2026-12-03
+
+This section supersedes earlier Phase 1 statements that OAuth and MCP were not implemented.
+
+- OAuth 2.1 authorization code + PKCE S256, DCR, resource/audience binding, consent, opaque hashed tokens, refresh rotation, reuse detection and revocation are implemented in the private DC17 Cloud source.
+- The Remote MCP transport implements initialize, tools/list and tools/call and exposes five read-only Cloud metadata tools only. No local file, shell, terminal, process, service or local-AI execution tools are exposed.
+- OAuth/MCP contract: 14/14 PASS. Full Cloud contract suite: PASS. PHP lint: 80 files. Mobile UX: 7/7. Design System integration: 7/7. Official DiGiPL-DS quality linter: 18 HTML files, 0 errors, 0 warnings.
+- Apache discovery rewrite rules were corrected and regression-tested in commits ab6191f and 9aa53f1 on dc17-ai-readiness-storage-20261203.
+- Production remains unchanged. Live discovery endpoints last returned 403 and /mcp returned 404; OAuth source and migrations 003–005 are not deployed.
+- Deployment is blocked by the unresolved Hostinger MySQL 500-connections/hour quota and the requirement for a fresh verified full project + database backup.
+- The private ChatGPT connector is version 0.2.2, OAuth/DCR, read-only, and not connected. Owner-provisioned OpenAI Platform tunnel prerequisites and an eligible ChatGPT workspace are still required.
+- Keep Desktop Commander as recovery until production Remote MCP, DCP Local device-bound approval, physical-device pairing and the complete DCP Independence Test pass.

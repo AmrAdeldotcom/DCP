@@ -25,7 +25,17 @@ Public map visibility is off by default. If enabled by the device owner, only co
 New account registrations require email verification before sign-in. Verification links are single-use and expire after 24 hours. The official sender is info@dcp.digipl.com; SMTP credentials are managed only by the owner administrator in the protected admin mail settings.
 
 ## AI and MCP integration status
-DCP Core includes a local MCP server. DCP Cloud now contains an OAuth 2.1 authorization-code + PKCE implementation, dynamic client registration, rotating refresh tokens and a read-only Remote MCP tool surface in the DC17 development branch. It is not production-ready until migrations 004–005 are applied, live token/transport tests pass, and the device-side execution bridge is complete. The current MCP consent grants read-only Cloud metadata only; it does not grant local file or command execution. The newer OAuth/MCP code is in the private DC17 worktree and is not deployed to production.
+DCP Core includes a local MCP server. DCP Cloud now contains an OAuth 2.1 authorization-code + PKCE implementation, dynamic client registration, rotating refresh tokens and a read-only Remote MCP tool surface in the DC17 development branch. It is not production-ready until migrations 003–005 are applied and live token/transport tests pass. The initial MCP release is read-only Cloud metadata; the separate device-side execution bridge is not a prerequisite for that read-only release and will not be exposed until its own target-device approval and signed-result tests pass. The newer OAuth/MCP code is in the private DC17 worktree and is not deployed to production.
+
+## Remote MCP and OAuth 2.1 release status
+
+The DC17 development branch contains a tested OAuth 2.1 authorization-code flow with PKCE S256, dynamic client registration, exact resource-audience validation, owner consent, opaque hashed tokens, refresh-token rotation and revocation. The Streamable HTTP MCP endpoint exposes five read-only Cloud metadata tools. It does not expose local files, terminal commands, process control, service management or local AI execution.
+
+**Production is not enabled yet.** The last read-only production checks returned HTTP 403 for OAuth discovery metadata and HTTP 404 for /mcp. The production server does not yet contain the OAuth/MCP controllers, and database migrations 003–005 are not applied. Deployment is gated on Hostinger confirming recovery of its MySQL 500-connections/hour quota and a fresh, checksum-verified full project and database backup.
+
+After the gate clears, the release sequence is: deploy the reviewed PHP source, apply migrations 003–005, verify stable private APP_KEY and owner-admin access, test OAuth discovery/DCR/consent/PKCE/token rotation/revocation, then test MCP initialize/tools/list/tools/call and the unauthenticated 401 challenge. The private ChatGPT connector 0.2.2 is OAuth/DCR and read-only; it is not connected yet. Go is not listed as eligible. Full custom MCP is documented for Business and Enterprise/Edu; Pro may have read/fetch-only custom-server access, which is insufficient for local device execution. ChatGPT connections are web-only. See the current OpenAI plan and workspace requirements: https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt.
+
+DCP Local remains the only device execution and final-authorization boundary. Remote MCP will not expose shell, filesystem or process execution until a separate target-device encrypted delivery and approval design passes real-device acceptance.
 
 ## Developer documentation
 - [About DCP](https://dcp.digipl.com/about)

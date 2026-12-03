@@ -1,6 +1,6 @@
 # DCP AI Platform Integration Roadmap
 
-Status: architecture and requirements researched; no marketplace submission has been made. The current Cloud does not yet expose a working MCP endpoint or OAuth authorization server.
+Status (2026-12-03): the DC17 source implementation of OAuth 2.1 + PKCE and read-only Streamable HTTP Remote MCP is complete and contract-tested on the private development branch. No marketplace submission has been made, and production activation remains blocked by the Hostinger quota-recovery and fresh-backup gates.
 
 ## Executive decision
 
@@ -115,20 +115,58 @@ OpenAI's package should use the portable Agent Plugins manifest and remote Strea
 6. Build the OpenAI plugin ZIP, verify the domain, connect and scan tools, resolve findings, submit for review and wait for approval.
 7. Build and test the Gemini CLI extension; validate Claude MCP connector access separately.
 
-## Current honest status
+## Current verified status — DC17 (2026-12-03)
 
-The existing DCP Cloud device API and pairing flows are not an MCP server. The /mcp route remains disabled (503), and OAuth 2.1/CIMD/DCR/PKCE are not implemented. The current DC16 staging work must not be described as marketplace-ready. The roadmap above is the implementation contract for that next release.
+### Implemented and contract-tested in the DC17 source branch
+
+- OAuth 2.1 authorization-code flow with PKCE S256, DCR, exact redirect URI and resource-audience validation.
+- Opaque access and refresh tokens stored only as keyed hashes; access-token expiry, refresh rotation, reuse-family revocation and consent revocation.
+- Protected-resource and authorization-server discovery metadata.
+- Streamable HTTP MCP initialize, tools/list and tools/call with per-tool OAuth scope checks.
+- Five read-only Cloud metadata tools. No terminal, shell, local filesystem, process, service or local-AI execution tool is exposed.
+- Owner consent UI, owner-admin integration revocation and verified-email requirement.
+- Apache rewrite allowlist for OAuth discovery endpoints before the generic dot-path deny rule.
+
+Verification evidence: focused OAuth/MCP contract 14/14; full Cloud contract suite PASS; 80 PHP files linted; mobile public UX 7/7; DiGiPL Design System integration 7/7; official DiGiPL-DS quality linter 18 HTML files, 0 errors and 0 warnings.
+
+### Production status — not enabled
+
+The implementation is not deployed to Hostinger. The last read-only production checks returned HTTP 403 for both OAuth discovery metadata URLs and HTTP 404 for /mcp. The live project root does not yet contain the OAuth/MCP controllers or migrations 003–005.
+
+Production deployment is blocked until all of the following are true:
+
+1. Hostinger confirms recovery of the MySQL max_connections_per_hour=500 quota.
+2. A fresh full project archive and full database dump are created and independently verified by checksum and archive-integrity checks.
+3. The release file list, stable private APP_KEY, owner-admin identity and rollback plan are reviewed.
+4. Migrations 003, 004 and 005 are applied additively in ascending order after the verified backup.
+5. Production metadata, DCR, consent, PKCE, refresh/reuse revocation, MCP initialization, tool discovery and authenticated/unauthenticated calls pass live tests.
+
+Do not run repeated production database probes, apply migrations or deploy while the quota and backup gates are unresolved.
+
+### Security and execution boundary
+
+The first Remote MCP release is intentionally read-only and exposes Cloud account metadata only. DCP Local remains the execution and final-authorization authority on the target device. The legacy Cloud remote-terminal request path stores command text in Cloud and is excluded from external MCP until replaced by target-device-encrypted delivery, local permission checks, explicit approval and signed results.
+
+Do not advertise mTLS: the current implementation does not validate OpenAI-managed client certificates at the hosting layer.
+
+### ChatGPT, Claude and Gemini connection status
+
+The private DCP ChatGPT connector package is version 0.2.2 and uses OAuth 2.1/DCR with https://dcp.digipl.com/mcp. It is private, read-only and not connected to a live production endpoint. Current OpenAI guidance lists Business and Enterprise/Edu for custom MCP; Pro supports read/fetch-only custom MCP where enabled; Go is not listed as eligible. Custom MCP connections are web-only. Confirm the actual account/workspace entitlement before scheduling owner connection steps.
+
+Claude and Gemini can use the same provider-neutral MCP contract after production is enabled, but each client requires its own connection and acceptance tests. No public marketplace submission has been made.
 
 ## Existing private ChatGPT package to reuse
 
 A private Plugin Creator package already exists; do not create a duplicate:
 
 - Name: dcp-chatgpt-connector
-- Display name: DCP – Desktop Commander
-- Version: 0.1.0
+- Display name: DCP Cloud Connector
+- Version: 0.2.2
 - Plugin ID: plugins_6b1031f4ced48191873de9e1d3c6073a
+- Release ID: pluginrel_6b11aee70380819198a916284d78571b
 - Scope/discoverability: personal, private
-- Current MCP URL: https://dcp.digipl.com (root URL, not yet confirmed as the MCP route)
-- Current authentication declaration: bearer API key
+- MCP URL: https://dcp.digipl.com/mcp
+- Authentication: OAuth 2.1 authorization code + PKCE S256 with DCR
+- Advertised capabilities: read-only Cloud metadata
 
-This package is a private draft only. The Cloud /mcp route is currently disabled, so its connection cannot be considered operational. Before public OpenAI submission, update this existing plugin (do not duplicate it) to the confirmed /mcp endpoint and OAuth authentication. The current OpenAI submission portal does not provide an API-key connection flow for public MCP submissions, even though the manifest schema can describe API-key authentication. Keep all bearer tokens and OAuth client secrets out of the archive and source control.
+This package is a private, updated connector release, but it is not operational until the production /mcp endpoint is deployed and live OAuth/MCP tests pass. Reuse this package rather than creating a duplicate. Keep all bearer tokens and OAuth client secrets out of the archive and source control.
