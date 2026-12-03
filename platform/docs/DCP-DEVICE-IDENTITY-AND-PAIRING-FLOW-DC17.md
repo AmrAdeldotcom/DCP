@@ -76,7 +76,9 @@ The local MCP host is separate from the DCP Cloud Remote MCP endpoint. The Cloud
 - Cloud registration contract: PASS for local UUID/token confirmation, idempotency and conflict rejection.
 - Cloud OAuth/MCP contract suite: PASS in the private worktree.
 - Direct local STDIO MCP smoke test: initialize PASS; tools/list PASS; 17 tools in the read-only profile; dcp_get_status call PASS.
-- Codex local MCP configuration now points to the first-party PHP STDIO host with the approval mode set to prompt. This is a Codex-local connection, not proof that the ChatGPT web connector is connected.
+- Full local profile discovery exposes 56 tools across filesystem, terminal, browser, process, memory and Cloud pairing operations.
+- Full-profile safe smoke tests: dcp_fs_list at the workspace root PASS; dcp_fs_read of this technical document PASS; dcp_terminal_execute with pwd PASS (exit code 0). No file write, deletion or other terminal mutation was executed.
+- Codex local MCP configuration points to the first-party PHP STDIO host with the full tool profile, memory tools enabled and approval mode set to prompt. This is a Codex-local connection, not proof that the ChatGPT web connector is connected.
 
 ## 8. Outstanding acceptance gates
 
